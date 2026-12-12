@@ -1,0 +1,12 @@
+# Copier ce fichier vers build.properties (non versionné) et adapter les chemins locaux.
+# Ne jamais mettre de mots de passe réels dans build.properties.example.
+
+wildfly.home=C:/Users/user/Downloads/wildfly-41.0.1.Final/wildfly-41.0.1.Final
+app.name=stageensa
+war.name=stageensa.war
+java.source=25
+java.target=25
+
+# Optionnel : surcharger si le JDK ou Ant ne sont pas auto-détectés par scripts/antw.cmd
+# java.home=C:/Program Files/Java/jdk-25.0.5
+# ant.home=C:/path/to/apache-ant-1.10.17

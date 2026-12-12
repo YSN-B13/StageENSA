@@ -1,0 +1,8 @@
+# Copier vers config/stageensa-local.properties (non versionné) et pointer STAGEENSA_CONFIG_FILE si besoin,
+# ou définir les variables d'environnement STAGEENSA_DB_URL, STAGEENSA_DB_USER, STAGEENSA_DB_PASSWORD.
+# Ne jamais commiter de mot de passe réel.
+
+spring.profiles.active=mysql
+STAGEENSA_DB_URL=jdbc:mysql://localhost:3306/stageensa_dev?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&createDatabaseIfNotExist=false
+STAGEENSA_DB_USER=stageensa_dev
+STAGEENSA_DB_PASSWORD=Yassine123!

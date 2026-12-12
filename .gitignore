@@ -1,0 +1,34 @@
+# Build outputs
+build/
+dist/
+*.war
+*.jar
+!lib/**/.gitkeep
+
+# Local configuration & secrets (never commit)
+build.properties
+backend/src/main/resources/application-local.properties
+config/stageensa-local.properties
+*.local.properties
+.env
+.env.*
+
+# Downloaded Java libraries (rebuilt via scripts/fetch-dependencies.ps1)
+lib/compile/*.jar
+lib/runtime/*.jar
+lib/provided/*.jar
+lib/test/*.jar
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# IDE & OS
+.classpath
+.project
+.settings/
+*.iml
+.idea/
+*.log
+Thumbs.db
+.DS_Store
