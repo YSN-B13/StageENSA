@@ -1,0 +1,16 @@
+package ma.ensa.stageensa.accounts;
+
+import jakarta.persistence.LockModeType;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+
+public interface EntrepriseRepository extends JpaRepository<Entreprise, Long> {
+    Optional<Entreprise> findByCompteId(Long compteId);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Entreprise> findOneById(Long id);
+    Page<Entreprise> findByStatutValidationOrderByIdDesc(Entreprise.StatutValidation statut, Pageable pageable);
+    Page<Entreprise> findAllByOrderByIdDesc(Pageable pageable);
+}

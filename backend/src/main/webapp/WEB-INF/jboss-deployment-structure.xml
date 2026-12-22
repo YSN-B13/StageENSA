@@ -5,10 +5,13 @@
         <exclude-subsystems>
             <subsystem name="logging"/>
             <subsystem name="jpa"/>
+            <subsystem name="mail"/>
         </exclude-subsystems>
         <exclusions>
             <module name="jakarta.persistence.api"/>
             <module name="org.hibernate"/>
+            <module name="jakarta.mail.api"/>
+            <module name="jakarta.activation.api"/>
         </exclusions>
     </deployment>
 </jboss-deployment-structure>

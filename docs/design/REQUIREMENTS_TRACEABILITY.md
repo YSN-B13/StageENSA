@@ -1,0 +1,202 @@
+# Traçabilité des exigences — StageENSA
+
+> **Sources** — `Projet_JEE_StageENSA.pdf` (pp. 4–8), `PRD.md` (§3–4) et décisions approuvées.
+
+## Résultats de vérification Phases 6 et 6.1
+
+La mission de livraison a ajouté la régression RG13/RG48 dans `RecruitmentIntegrationTest.scheduledClosureReconcilesCapacityAndPreservesArchivedOffers`. Elle a réussi en Java isolé et sur MySQL 26.10.0. La concurrence de deux jobs sur la même offre est vérifiée pour RG13. Voir le [rapport de préparation à la livraison](../reports/FINAL_RELEASE_REPORT.md).
+
+Les preuves proviennent des suites Ant et MySQL, de la recette HTTP et des parcours Playwright. Les commandes et décomptes figurent dans les rapports [Phase 6](../reports/PHASE_06_REPORT.md) et [Phase 6.1](../reports/PHASE_06_01_REPORT.md).
+
+- **Comptes** — [AccountsIntegrationTest.java](../../backend/src/test/java/ma/ensa/stageensa/AccountsIntegrationTest.java)
+- **Recrutement** — [RecruitmentIntegrationTest.java](../../backend/src/test/java/ma/ensa/stageensa/RecruitmentIntegrationTest.java)
+- **Conventions** — [ConventionIntegrationTest.java](../../backend/src/test/java/ma/ensa/stageensa/ConventionIntegrationTest.java)
+
+| Fonctionnalité | Statut | Preuve ou vérification restante |
+|---|---|---|
+| F1.1 | PASS | Comptes · inscription et unicité |
+| F1.2 | PASS | Comptes et Recrutement · inscription et attente |
+| F1.3 | PASS | Comptes · création et profil enseignant |
+| F1.4 | PASS | Comptes · connexion, CSRF et sessions |
+| F1.5 | PASS | Comptes · périmètre et refus de téléchargement tiers. Playwright · liens et compétences persistés, dépôt et téléchargement du CV. |
+| F1.6 | PASS | Comptes · décision et notification |
+| F1.7 | PASS | Comptes · invalidation locale |
+| F2.1 | PASS | Recrutement · création d’offre |
+| F2.2 | PASS | Recrutement · cycle et édition |
+| F2.3 | PASS | Recrutement · décision |
+| F2.4 | PASS | Recrutement · visibilité. Playwright · recherche et quatre filtres combinés, aller-retour entre deux pages et résultat vide. |
+| F3.1 | PASS | Recrutement · pièces, doublons et plafond |
+| F3.2 | PASS | Recrutement · suivi et accès |
+| F3.3 | PASS | Recrutement · entretien, acceptation et refus |
+| F3.4 | PASS | Recrutement · programmation |
+| F3.5 | PASS | Recrutement · retrait |
+| F3.6 | PASS | Recrutement · confirmation et rollback |
+| F4.1 | PASS | Recrutement · création atomique |
+| F4.2 | PASS | Conventions · document et tuteur |
+| F4.3 | PASS | Conventions · refus et approbation |
+| F4.4 | PASS | Conventions · PDF et séquence |
+| F4.5 | PASS | Conventions · signature, avenant et snapshots |
+| F5.1 | PASS | Conventions · plafond concurrent |
+| F5.2 | PASS | Conventions · dépôt, échéance et rappel |
+| F5.3 | PASS | Conventions · commentaires autorisés |
+| F5.4 | PASS | Conventions · note et unicité |
+| F6.1 | PASS | Phase 6.1 · dépôt HTTP au seuil exact, refus au-delà et contrôle du téléchargement. |
+| F6.2 | PASS | Conventions · composition du jury |
+| F6.3 | PARTIAL | Conventions · planification. Vérification concurrente répartie sur deux serveurs à compléter. |
+| F6.4 | PASS | Recette WildFly · notifications internes et 12 envois SMTP pour la planification et les deux PV. |
+| F6.5 | PASS | Conventions · notes et deux versions du PV |
+| F7.1 | PARTIAL | Comptes et Conventions · transactions, destinataires et déduplication. |
+| F7.2 | PASS | Playwright · tableau étudiant en trois formats, candidatures et conventions comparées à l’API et section échéances affichée. |
+| F7.3 | PASS | Conventions · taux et filière |
+| F7.4 | PARTIAL | Trois CSV téléchargés dans le navigateur pour une année archivée et refusés à un étudiant par HTTP. Vérification complète des données et des filières à poursuivre. |
+| F7.5 | PASS | Comptes et Conventions · journal et motifs |
+
+| Règle | Statut | Implémentation | Preuve ou vérification restante |
+|---|---|---|---|
+| RG1 | PASS | AccountService | Compte normalisé, doublon et BCrypt — Comptes |
+| RG2 | PASS | AccountService / SecurityConfig | Rôle public imposé et création d’enseignant protégée — Comptes |
+| RG3 | PASS | OfferService | Entreprise en attente et validation — Recrutement, Comptes |
+| RG4 | PASS | AccountService | Numéro unique, année et filière — Comptes |
+| RG5 | PASS | AccountService / SecurityConfig | Révision MySQL, quatre sessions et vérification HTTP sur deux instances WildFly. |
+| RG6 | PARTIAL | ConventionAccess / services métier | Tests d’accès croisés sur profils, rapports, jury et tableaux de bord. Matrice HTTP exhaustive ouverte. |
+| RG7 | PASS | OfferService | Propriété, filières ciblées et accès du coordinateur — Recrutement |
+| RG8 | PASS | OfferPolicy / ParametreService / offre | Bornes configurables dans les intervalles normatifs, conservation des offres publiées et mise à jour concurrente vérifiée sur MySQL. |
+| RG9 | PASS | OfferService | Brouillon, validation, visibilité et modification publiée — Recrutement |
+| RG10 | PASS | OfferPolicyTest | Échéance à J et à la date de début, durée calendaire |
+| RG11 | PASS | OfferService | Catalogue et accès direct selon l’état — Recrutement |
+| RG12 | PASS | OfferService | Champs protégés après publication — Recrutement |
+| RG13 | PASS | OfferClosureJob / ApplicationService | Échéance et capacité vérifiées. Régression sur une offre complète hors confirmation, avec deux jobs WildFly bloqués simultanément sur sa ligne MySQL. Une clôture et une seule entrée d’outbox après libération. |
+| RG14 | PASS | OfferService | Course suppression/dépôt avec transactions distinctes — Recrutement |
+| RG15 | PASS | ApplicationService | Doublon et dépôt concurrent — Recrutement |
+| RG16 | PASS | ApplicationService | PFE et périmètre de filière — Recrutement, Conventions |
+| RG17 | PASS | ApplicationService | Plafond concurrent — Recrutement |
+| RG18 | PASS | ApplicationService | Cycle, retrait et transitions interdites — Recrutement |
+| RG19 | PASS | ApplicationService | Motif, refus et visibilité — Recrutement |
+| RG20 | PASS | ApplicationService | Dernière place disputée — Recrutement |
+| RG21 | PASS | ApplicationService | Entretien, date future et notifications — Recrutement |
+| RG22 | PASS | ApplicationService | Échéance exclusive, rejeu et expiration concurrente — Recrutement |
+| RG23 | PASS | ApplicationService | Confirmation concurrente, unicité étudiant/type/année — Recrutement |
+| RG24 | PASS | ApplicationService | Convention unique et rollback à l’insertion — Recrutement |
+| RG25 | PASS | ConventionService / ConventionPolicy | Dossier incomplet et montant positif — Conventions |
+| RG26 | PASS | ConventionService | Refus, correction, signature et annulation concurrente — Conventions |
+| RG27 | PASS | ConventionPolicyTest / ConventionService | Borne de validation et de dépôt signé |
+| RG28 | PASS | ConventionAlertJob | Rappel concurrent et notification unique — Conventions |
+| RG29 | PASS | AvenantService | Effet de l’avenant, intégrité des deux PDF et année archivée — Conventions |
+| RG30 | PASS | ConventionNumbers / ConventionPdf | Numéros concurrents et PDF accentué multipage — Conventions |
+| RG31 | PASS | ConventionService | Signature subordonnée à l’affectation et au document — Conventions |
+| RG32 | PASS | ConventionService | Huit affectations et refus concurrent de la neuvième — Conventions |
+| RG33 | PASS | ProgressReportReminderJob | Délai de retard et rejeu concurrent — Conventions |
+| RG34 | PASS | SupervisionService | Dépôt au début et dépôt tardif refusé — Conventions |
+| RG35 | PASS | SupervisionService | Commentaires d’enseignant et d’entreprise, tiers refusé — Conventions |
+| RG36 | PASS | EvaluationPolicy / SupervisionService | Moyenne, prématurité et évaluation concurrente — Conventions |
+| RG37 | PASS | DefenseService / SupervisionService | PFE avec soutenance et résultat de stage d’été — Conventions |
+| RG38 | PASS | DefenseService / PdfStorageService | Planification sans rapport refusée. HTTP accepte 20 971 520 octets, refuse l’octet supplémentaire sans entrée ni fichier orphelin. |
+| RG39 | PASS | DefenseService | Jury distinct avec encadrant — Conventions |
+| RG40 | PASS | DefenseRepository / DefenseService | Créneaux concurrents et adjacents — Conventions. Conflit d’un enseignant affecté dans une autre salle confirmé sur WildFly. |
+| RG41 | PASS | DefensePolicyTest / DefenseService | Calcul exact, bornes des notes et pondérations |
+| RG42 | PASS | DefensePolicyTest / EvaluationPolicy | Moyenne, admission et mentions |
+| RG43 | PASS | DefenseService | Validation concurrente du PV initial, note verrouillée, approbation et anciennes versions conservées — Conventions |
+| RG44 | PARTIAL | NotificationService / OutboxMailDispatcherJob | Notifications métier et rejeu testés. Douze envois observés en recette PFE. La couverture de tous les événements reste à vérifier. |
+| RG45 | PASS | AuditService | Validations, refus, corrections et rollback — Comptes, Conventions |
+| RG46 | PARTIAL | ParametreService | Pondérations et bornes RG8 validées. Revue exhaustive des autres valeurs numériques à compléter. |
+| RG47 | PASS | DashboardService | Recette Phase 6.1, même étudiant avec PFE et stage d’été signés. API et MySQL concordent sur 5 étudiants distincts pour 6 conventions et 41 inscrits. |
+| RG48 | PARTIAL | ReferentialService / DefenseService / DashboardService | Course entre clôture et demande de correction vérifiée sur MySQL. Matrice de toutes les écritures archivées à compléter. |
+
+## 1. Couverture des 7 modules et 36 fonctionnalités (F1.1–F7.5)
+
+| Module | Fonctionnalités | Règles associées |
+|---|---|---|
+| M1 — Comptes, profils et sécurité | F1.1, F1.2, F1.3, F1.4, F1.5, F1.6, F1.7 | RG1–RG6, RG44, RG45 |
+| M2 — Gestion des offres | F2.1, F2.2, F2.3, F2.4 | RG3, RG7–RG14, RG44, RG45 |
+| M3 — Candidatures et entretiens | F3.1, F3.2, F3.3, F3.4, F3.5, F3.6 | RG6, RG15–RG24, RG44, RG45 |
+| M4 — Conventions de stage | F4.1, F4.2, F4.3, F4.4, F4.5 | RG24–RG30, RG44, RG45 |
+| M5 — Encadrement et suivi | F5.1, F5.2, F5.3, F5.4 | RG31–RG36, RG44 |
+| M6 — Soutenances et notes | F6.1, F6.2, F6.3, F6.4, F6.5 | RG37–RG43, RG44, RG45 |
+| M7 — Notifications et pilotage | F7.1, F7.2, F7.3, F7.4, F7.5 | RG6, RG44–RG48 |
+
+---
+
+## 2. Spécification détaillée des 48 règles de gestion (RG1–RG48)
+
+### Module 1 — Comptes et accès (RG1–RG6)
+
+| RG | F | Acteurs | Préconditions & Données | Comportement attendu & Contraintes d'intégrité | Erreurs & Cas limites | Tests envisagés & Statut |
+|---|---|---|---|---|---|---|
+| **RG1** | F1.1–F1.4 | Tous | Email non vide, format valide ; mot de passe non vide (politique minimale) | Unicité stricte de `email` (`UNIQUE`). Hachage BCrypt côté serveur avant persistance ; jamais stocké ni journalisé en clair. | `409 Conflict` si email déjà existant (insensible à la casse). Cas limites : espaces de début/fin, casse mixte (`User@Ensa.ma`). | `T-RG01` : doublon email refusé, vérification `BCryptPasswordEncoder.matches()`. **PROVISOIRE** |
+| **RG2** | F1.1–F1.4 | Tous | Création de compte | Un seul rôle parmi `ETUDIANT`, `ENTREPRISE`, `ENSEIGNANT`, `COORDINATEUR` (`NOT NULL`, enum). Le tuteur d'entreprise n'est pas un 5e rôle applicatif (voir Q8). | `400 Bad Request` si rôle absent/invalide ; `403` si inscription publique tente `ENSEIGNANT` ou `COORDINATEUR`. | `T-RG02` : refus création rôle multiple ou privilège élevé. **PROVISOIRE** |
+| **RG3** | F1.2, F1.6, F2.1 | ENTREPRISE, COORDINATEUR | Compte entreprise créé (`statutValidation = EN_ATTENTE`) | Connexion autorisée dès inscription (`F1.2`), mais création/soumission d'offre refusée tant que `statutValidation != VALIDEE`. | `403 Forbidden` sur `POST /offers` si entreprise `EN_ATTENTE` ou `REFUSEE`. | `T-RG03` : login OK en attente, publication bloquée puis débloquée après validation. **PROVISOIRE** |
+| **RG4** | F1.1 | ETUDIANT | Filière existante, année d'étude valide, `numeroEtudiant` non vide | `numeroEtudiant` unique (`UNIQUE`, `NOT NULL`) ; rattachement obligatoire à `filiere_id` et `annee_etude` (`NOT NULL`). | `409` si numéro étudiant dupliqué ; `400` si filière inconnue ou année hors borne. | `T-RG04` : doublon numéro étudiant et filière manquante refusés. **PROVISOIRE** |
+| **RG5** | F1.7 | COORDINATEUR | Compte cible existant | Désactivation (`actif = false`) bloque la connexion et invalide la session HTTP active. Suppression physique interdite si le compte est lié à au moins une candidature ou convention. | `401`/`403` à la connexion ou requête suivante d'un compte désactivé ; `409` sur suppression avec liens métier. | `T-RG05` : blocage connexion, invalidation session, refus suppression avec historique. **PROVISOIRE** |
+| **RG6** | F1.3–F1.5, F3.2, F7.2–F7.4 | Tous | Session authentifiée, rôle et périmètre | Contrôle d'accès serveur systématique : étudiant (ses données), entreprise (ses offres/candidatures), enseignant (étudiants encadrés ; périmètre jury à arbitrer Q8), coordinateur (sa filière, Q5). | `403 Forbidden` sur accès direct par ID tiers (IDOR) ou hors filière. | `T-RG06` : tests négatifs d'accès croisés (horizontal et vertical). **PROVISOIRE (Q5, Q8)** |
+
+### Module 2 — Offres de stage (RG7–RG14)
+
+| RG | F | Acteurs | Préconditions & Données | Comportement attendu & Contraintes d'intégrité | Erreurs & Cas limites | Tests envisagés & Statut |
+|---|---|---|---|---|---|---|
+| **RG7** | F2.1 | ENTREPRISE | Entreprise validée ; `filiereIds` non vide (≥ 1) | Une offre appartient à une seule `entreprise_id` (`NOT NULL`) et cible 1..N filières via table d'association `offre_filiere`. | `400` si `filiereIds` vide ou contient un ID inexistant. | `T-RG07` : offre multi-filières et rejet si 0 filière. **PROVISOIRE (Q5)** |
+| **RG8** | F2.1 | ENTREPRISE | `typeOffre`, `dureeMois` (ou dates début/fin) | Bornes initiales paramétrables (`RG46`) : `STAGE_INITIATION` [1..2] mois, `STAGE_ETE` [2..3] mois, `PFE` [4..6] mois. | `400` hors fourchette. Cas limites : bornes exactes (1, 2, 3, 4, 6 mois) et valeurs 0, 7. | `T-RG08` : tests aux bornes et hors bornes pour les 3 types. **PROVISOIRE (Q10)** |
+| **RG9** | F2.2, F2.3 | ENTREPRISE, COORDINATEUR | Offre existante | Cycle strict : `BROUILLON -> EN_ATTENTE -> PUBLIEE -> CLOTUREE`, ou `EN_ATTENTE -> REFUSEE` (motif obligatoire, `NOT NULL`) `-> BROUILLON`. | `409 Conflict` sur transition interdite ; `400` si refus sans motif. | `T-RG09` : matrice complète des transitions valides et invalides. **PROVISOIRE** |
+| **RG10** | F2.1, F2.2 | ENTREPRISE | `dateLimiteCandidature`, `dateDebutStage` | À la création, modification ou soumission : `dateLimiteCandidature > today` et `dateLimiteCandidature < dateDebutStage`. Pas d'invalidation rétroactive d'offres déjà publiées. | `400` si date limite passée ou `>= dateDebutStage`. Cas limite : `dateLimite == today` refusé. | `T-RG10` : horloge injectable, bornes `J` et `dateDebutStage`. **PROVISOIRE** |
+| **RG11** | F2.4 | ETUDIANT | Catalogue consulté à date `T` | Visibilité restreinte aux offres `statut == PUBLIEE` et `dateLimiteCandidature >= today` (et éligibles ou filtrées selon catalogue). | Offres `BROUILLON`, `EN_ATTENTE`, `REFUSEE`, `CLOTUREE` ou expirées invisibles (`404`/`403` en accès direct). | `T-RG11` : filtrage catalogue et blocage accès direct offre non publiée. **PROVISOIRE** |
+| **RG12** | F2.2 | ENTREPRISE | Offre `PUBLIEE`, entreprise propriétaire | Sur une offre `PUBLIEE`, seuls `descriptionComplementaire` et `dateLimiteCandidature` (toujours `< dateDebutStage`) sont modifiables. Type, durée, dates de stage et places figés. | `409` ou `400` si tentative de modifier type, durée ou date de début. | `T-RG12` : modification autorisée vs champs verrouillés refusés. **PROVISOIRE** |
+| **RG13** | F2.4 | SYSTEME | Offres `PUBLIEE` | Job planifié idempotent : clôture (`CLOTUREE`) si `dateLimiteCandidature < today` OU `nbConfirmations >= nbPlaces`. | Rejeu du job sans double notification ni erreur. | `T-RG13` : horloge avancée + saturation de places. **PROVISOIRE** |
+| **RG14** | F2.2 | ENTREPRISE | Offre existante | Suppression physique interdite dès qu'au moins une candidature existe ; rediriger vers clôture (`CLOTUREE`). | `409 Conflict` sur `DELETE /offers/{id}` si `count(candidatures) > 0`. | `T-RG14` : suppression OK sans candidature, refusée avec candidature. **PROVISOIRE** |
+
+### Module 3 — Candidatures et entretiens (RG15–RG23)
+
+| RG | F | Acteurs | Préconditions & Données | Comportement attendu & Contraintes d'intégrité | Erreurs & Cas limites | Tests envisagés & Statut |
+|---|---|---|---|---|---|---|
+| **RG15** | F3.1 | ETUDIANT | Couple `(etudiant_id, offre_id)` | Unicité absolue (`UNIQUE (etudiant_id, offre_id)`) même après retrait (`RETIREE`). | `409 Conflict` si l'étudiant postule une 2e fois à la même offre. | `T-RG15` : seconde candidature et re-candidature après retrait refusées. **PROVISOIRE** |
+| **RG16** | F3.1 | ETUDIANT | Offre `PUBLIEE`, profil étudiant | Filière de l'étudiant présente dans `offre_filiere` ; si `typeOffre == PFE`, étudiant doit être en dernière année. | `403`/`400` si filière non admissible ou étudiant non-dernière année sur PFE. | `T-RG16` : filière incompatible et 4e année sur PFE refusés. **PROVISOIRE** |
+| **RG17** | F3.1 | ETUDIANT | Nombre de candidatures actives de l'étudiant | Maximum `5` (paramètre `RG46`) candidatures simultanées aux statuts `SOUMISE`, `EN_EXAMEN`, `ENTRETIEN`. Vérification transactionnelle avec verrou sur l'étudiant. | `409` à la 6e candidature active ; autorisée si une précédente passe à `REFUSEE` ou `RETIREE`. | `T-RG17` : plafond 5, déblocage après refus/retrait, concurrence. **PROVISOIRE** |
+| **RG18** | F3.3, F3.5 | ETUDIANT, ENTREPRISE | Candidature existante | Cycle : `SOUMISE -> EN_EXAMEN -> ENTRETIEN -> ACCEPTEE | REFUSEE`. Retrait (`RETIREE`) par l'étudiant autorisé avant `ACCEPTEE` (`SOUMISE`, `EN_EXAMEN`, `ENTRETIEN`). | `409` sur saut d'état (ex: `SOUMISE -> ACCEPTEE`) ou retrait après `ACCEPTEE`. | `T-RG18` : tests paramétrés de toutes les paires `(source, cible)`. **PROVISOIRE (Q3)** |
+| **RG19** | F3.3 | ENTREPRISE | Passage à `REFUSEE`, `motifRefus` | Motif obligatoire (`NOT NULL` / non blanc), visible dans la vue étudiant. | `400` si motif vide lors du refus. | `T-RG19` : refus sans motif rejeté ; motif visible côté étudiant. **PROVISOIRE** |
+| **RG20** | F3.3 | ENTREPRISE | Passage à `ACCEPTEE`, `offre.nbPlaces` | Le nombre de places occupées (acceptations actives/confirmées, Q4) ne doit pas dépasser `nbPlaces`. Verrou pessimiste sur l'offre. | `409` si capacité atteinte (y compris en accès concurrent). | `T-RG20` : test de concurrence à 2 threads sur la dernière place. **PROVISOIRE (Q4)** |
+| **RG21** | F3.4 | ENTREPRISE | Candidature en `EN_EXAMEN` ou `ENTRETIEN` ; `dateEntretien`, lieu/visio | `dateEntretien > now` (horloge injectable). Notification interne + e-mail immédiats à l'étudiant. | `400` si date passée ou égale à `now` ; lieu et lien visio tous deux vides. | `T-RG21` : date passée refusée, notification créée. **PROVISOIRE** |
+| **RG22** | F3.6 | ETUDIANT, SYSTEME | Plusieurs candidatures `ACCEPTEE` | Délai de `7` jours (`RG46`) pour confirmer une candidature ; annulation automatique (`ANNULEE`) des autres et libération des places. Expiration sans confirmation dans le délai. | `409` si délai expiré ; concurrence sur confirmation/expiration. | `T-RG22` : confirmation, annulation des autres, expiration par job. **PROVISOIRE (Q3, Q4)** |
+| **RG23** | F3.6 | ETUDIANT | `(etudiant_id, typeOffre, anneeUniversitaire)` | Au plus 1 stage confirmé par étudiant, par type et par année universitaire. | `409` si déjà un stage confirmé pour ce type et cette année. | `T-RG23` : 2e confirmation même type/année refusée ; type différent autorisé. **PROVISOIRE** |
+
+### Module 4 — Conventions de stage (RG24–RG30)
+
+| RG | F | Acteurs | Préconditions & Données | Comportement attendu & Contraintes d'intégrité | Erreurs & Cas limites | Tests envisagés & Statut |
+|---|---|---|---|---|---|---|
+| **RG24** | F4.1 | ETUDIANT | Candidature confirmée | Création atomique 1:1 d'une `Convention` (`UNIQUE (candidature_id)`) dans la même transaction que la confirmation. | Rollback complet si la création de convention échoue. | `T-RG24` : atomicité confirmation + convention ; unicité 1:1. **PROVISOIRE** |
+| **RG25** | F4.2 | ENTREPRISE | Convention en `BROUILLON` (ou retour refus) | Champs obligatoires avant soumission : étudiant, entreprise, tuteur désigné, période, sujet, missions ; si `gratificationPrevue == true`, `montantMensuel > 0`. | `400` si champ manquant ou gratification `<= 0` alors que prévue. | `T-RG25` : validation complète et bornes de gratification (`0`, `-100`). **PROVISOIRE** |
+| **RG26** | F4.3, F4.5 | ENTREPRISE, COORDINATEUR | Convention existante | Cycle : `BROUILLON -> A_VALIDER -> VALIDEE -> SIGNEE` ; refus par coordinateur (`REFUSEE` avec motif obligatoire) ou `ANNULEE` (Q6). | `409` sur transition illicite ; `400` si refus sans motif. | `T-RG26` : matrice de transitions convention. **PROVISOIRE (Q6)** |
+| **RG27** | F4.3, F4.5 | COORDINATEUR | `dateDebutStage` | Validation impossible après `dateDebutStage` ; aucun démarrage effectif de stage sans statut `SIGNEE`. | `409`/`400` si `today >= dateDebutStage` lors de la validation. | `T-RG27` : contrôle date avant début et blocage démarrage sans signature. **PROVISOIRE** |
+| **RG28** | F4.5, F7.1 | SYSTEME | Conventions non `SIGNEE` à `J-7` | Job quotidien idempotent : alerte coordinateur à `dateDebutStage - 7 jours` (paramètre `RG46`). | Pas de doublon d'alerte lors des rejeux du job. | `T-RG28` : simulation à `J-7` et idempotence. **PROVISOIRE** |
+| **RG29** | F4.5 | ENTREPRISE, COORDINATEUR | Convention `SIGNEE` | Immuabilité stricte de la convention signée ; toute modification passe par un `Avenant` versionné et validé. | `409` sur `PUT/PATCH` direct d'une convention `SIGNEE`. | `T-RG29` : modification directe bloquée, création d'avenant autorisée. **PROVISOIRE (Q6)** |
+| **RG30** | F4.4 | COORDINATEUR, ETUDIANT, ENTREPRISE | Convention `VALIDEE` (ou `SIGNEE`) | Génération PDF OpenPDF depuis la version validée ; numéro unique `CONV-ANNEE-NNNN` (`UNIQUE`). | `409` si génération demandée avant `VALIDEE`. | `T-RG30` : format `CONV-YYYY-0001`, unicité et contenu PDF non vide. **PROVISOIRE (Q10, Q12)** |
+
+### Module 5 — Encadrement et suivi (RG31–RG36)
+
+| RG | F | Acteurs | Préconditions & Données | Comportement attendu & Contraintes d'intégrité | Erreurs & Cas limites | Tests envisagés & Statut |
+|---|---|---|---|---|---|---|
+| **RG31** | F5.1 | COORDINATEUR | Stage avec convention `SIGNEE` | Exactement 1 encadrant pédagogique (`enseignant_id`) et 1 tuteur entreprise (`tuteur_id`). | `409` si affectation avant signature ou double affectation sans remplacement explicite. | `T-RG31` : unicité encadrant/tuteur par stage signé. **PROVISOIRE (Q7)** |
+| **RG32** | F5.1 | COORDINATEUR | `(enseignant_id, anneeUniversitaire)` | Maximum `8` étudiants encadrés par enseignant et année universitaire (paramètre `RG46`). Verrou sur l'enseignant. | `409` à la 9e affectation (y compris en concurrence). | `T-RG32` : plafond 8, concurrence à 2 affectations simultanées. **PROVISOIRE** |
+| **RG33** | F5.2, F7.1 | ETUDIANT, SYSTEME | Stage en cours, fréquence `15` jours (`RG46`) | Dépôt d'un rapport d'avancement au moins tous les 15 jours ; en cas de retard, alerte envoyée à l'étudiant et à l'encadrant. | Job idempotent de détection de retard. | `T-RG33` : dépassement des 15 jours déclenche alertes étudiant + encadrant. **PROVISOIRE** |
+| **RG34** | F5.2 | ETUDIANT | `dateDebutStage`, `dateFinStage` | Dépôt autorisé uniquement dans `[dateDebutStage, dateFinStage + 15 jours]` (paramètre `RG46`). | `400`/`409` avant début ou après `dateFin + 15j`. | `T-RG34` : bornes exactes `dateDebut`, `dateFin + 15j`, `dateFin + 16j`. **PROVISOIRE** |
+| **RG35** | F5.3 | ENSEIGNANT, TUTEUR (via ENTREPRISE) | Rapport d'avancement | Chaque commentaire est horodaté côté serveur (`createdAt`) et non supprimable (`DELETE` interdit). | `405`/`403` sur suppression de commentaire. | `T-RG35` : horodatage serveur et refus suppression. **PROVISOIRE (Q8)** |
+| **RG36** | F5.4 | ENTREPRISE (tuteur) | `today > dateFinStage`, grille de critères | Une seule évaluation tuteur par stage (`UNIQUE (stage_id)`), possible uniquement après `dateFinStage` ; chaque critère noté dans `[0, 20]`. | `409` avant fin de stage ou en double ; `400` si note `< 0` ou `> 20`. | `T-RG36` : blocage avant fin, unicité, bornes `[0, 20]`. **PROVISOIRE (Q9)** |
+
+### Module 6 — Soutenances et notes (RG37–RG43)
+
+| RG | F | Acteurs | Préconditions & Données | Comportement attendu & Contraintes d'intégrité | Erreurs & Cas limites | Tests envisagés & Statut |
+|---|---|---|---|---|---|---|
+| **RG37** | F6.1–F6.5 | COORDINATEUR | Type de stage | Seuls les stages `PFE` donnent lieu à une soutenance ; les autres types sont validés sur la base de l'évaluation du tuteur. | `409` si tentative de planifier une soutenance pour `STAGE_INITIATION` ou `STAGE_ETE`. | `T-RG37` : rejet soutenance hors PFE. **PROVISOIRE** |
+| **RG38** | F6.1, F6.3 | ETUDIANT, COORDINATEUR | Fichier PDF `<= 20 Mo` (`RG46`) | Rapport final PDF valide (en-tête `%PDF`, taille `<= 20 Mo`) déposé avant planification ; soutenance planifiée après `dateFinStage`. | `400` si non-PDF ou `> 20 Mo` ; `409` si planification sans rapport ou avant fin de stage. | `T-RG38` : validation MIME/taille PDF et prérequis de planification. **PROVISOIRE** |
+| **RG39** | F6.2 | COORDINATEUR | 3 enseignants | Jury composé d'exactement `3` enseignants distincts, dont obligatoirement l'encadrant du stage. | `400`/`409` si taille != 3, doublon enseignant ou absence de l'encadrant. | `T-RG39` : vérification cardinalité 3, unicité et présence encadrant. **PROVISOIRE** |
+| **RG40** | F6.3 | COORDINATEUR | Créneau `[debut, debut + 45 min[`, salle, 3 jurés | Aucun chevauchement d'intervalle sur la salle ni sur aucun des 3 enseignants (verrouillage dans un ordre déterministe). Créneaux adjacents autorisés. | `409 Conflict` sur chevauchement partiel ; `200`/`201` sur créneau contigu. | `T-RG40` : intervalles adjacents vs chevauchants, test concurrent. **PROVISOIRE** |
+| **RG41** | F6.5 | ENSEIGNANT (jury), SYSTEME | Notes jury `[0,20]`, évaluation tuteur `[0,20]` | PFE : `0.60 * moyenne(3 notes jury) + 0.40 * noteTuteur` (pondérations `RG46`). Autres stages : `noteTuteur`. | `400` si note hors `[0,20]` ; calcul bloqué si notes incomplètes. | `T-RG41` : exemple `12,14,16` + tuteur `15` → `14.4` ; hors PFE. **PROVISOIRE (Q9)** |
+| **RG42** | F6.5 | SYSTEME | Note finale calculée | Admis si `note >= 10` (`RG46`). Mentions : `[10,12[` Passable, `[12,14[` Assez bien, `[14,16[` Bien, `[16,20]` Très bien ; `< 10` Ajourné. | Bornes exactes : `9.99`, `10.00`, `11.99`, `12.00`, `13.99`, `14.00`, `15.99`, `16.00`, `20.00`. | `T-RG42` : tests aux bornes exactes des mentions. **PROVISOIRE** |
+| **RG43** | F6.5 | COORDINATEUR, ENSEIGNANT | PV validé | Verrouillage des notes après validation du PV (`pvValide = true`). Modification ultérieure uniquement via `DemandeCorrectionNote` motivée et validée. | `409` sur modification directe d'une note après PV validé. | `T-RG43` : verrouillage post-PV et workflow de demande motivée. **PROVISOIRE** |
+
+### Module 7 — Règles transversales (RG44–RG48)
+
+| RG | F | Acteurs | Préconditions & Données | Comportement attendu & Contraintes d'intégrité | Erreurs & Cas limites | Tests envisagés & Statut |
+|---|---|---|---|---|---|---|
+| **RG44** | F7.1, F3.4, F6.4 | SYSTEME | Événement métier important | Création d'une notification interne + mise en file (Outbox) d'envoi e-mail. Échec SMTP journalisé sans annuler la transaction métier ; reprise idempotente. | Panne SMTP ne bloque pas l'acceptation/validation métier. | `T-RG44` : simulation échec SMTP et déduplication Outbox. **PROVISOIRE (Q12)** |
+| **RG45** | F7.5, F1.6, F2.3, F4.3 | COORDINATEUR, SYSTEME | Toute validation ou refus | Enregistrement immuable dans `historique_validation` : auteur (`qui`), horodatage (`quand`), entité/ID, décision, motif (`pourquoi`). | Aucune validation/refus sans trace d'audit. | `T-RG45` : vérification trace sur validation entreprise, offre, convention, PV. **PROVISOIRE** |
+| **RG46** | Admin/Paramètres | COORDINATEUR | Clé de paramètre, valeur numérique | Aucune constante métier codée en dur ; lecture dynamique depuis `parametre_config`. Validation de cohérence lors de la mise à jour (ex: min <= max, somme pondérations = 1.00). | `400` si valeur négative, min > max ou somme pondérations != 1. | `T-RG46` : modification d'un paramètre et vérification de son effet immédiat. **PROVISOIRE (Q11)** |
+| **RG47** | F7.3 | COORDINATEUR | `filiere_id`, `annee_id` | Taux de placement = `nb étudiants distincts avec convention SIGNEE / nb étudiants de la filière` pour l'année sélectionnée. | Si dénominateur = `0`, retourner `null` / "Non applicable" sans division par zéro. | `T-RG47` : étudiant avec 2 conventions compté 1 fois ; dénominateur nul. **PROVISOIRE** |
+| **RG48** | F7.3–F7.5 | COORDINATEUR | Année universitaire clôturée (`cloturee = true`) | Passage en lecture seule stricte de toutes les données rattachées à l'année clôturée ; consultation et export conservés. | `409`/`403` sur toute mutation (création, modification, suppression) d'une donnée d'année clôturée. | `T-RG48` : tentative de mutation sur année archivée refusée. **PROVISOIRE** |

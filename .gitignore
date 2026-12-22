@@ -22,6 +22,10 @@ lib/test/*.jar
 # Frontend
 frontend/node_modules/
 frontend/dist/
+.npm-cache/
+.phase02-local/
+.phase03-local/
+stageensa-uploads/
 
 # IDE & OS
 .classpath

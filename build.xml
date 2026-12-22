@@ -8,6 +8,9 @@
     <property name="src.main.resources" value="backend/src/main/resources"/>
     <property name="src.main.webapp" value="backend/src/main/webapp"/>
     <property name="src.test.java" value="backend/src/test/java"/>
+    <property name="src.test.resources" value="backend/src/test/resources"/>
+    <property name="powershell.executable" value="pwsh"/>
+    <property name="frontend.dist" value="frontend/dist"/>
 
     <property name="lib.compile" value="lib/compile"/>
     <property name="lib.runtime" value="lib/runtime"/>
@@ -39,7 +42,7 @@
     </target>
 
     <target name="verify-deps" description="Vérifier les hashes des JAR locaux sans téléchargement">
-        <exec executable="powershell" failonerror="true">
+        <exec executable="${powershell.executable}" failonerror="true">
             <arg value="-NoProfile"/>
             <arg value="-ExecutionPolicy"/>
             <arg value="Bypass"/>
@@ -78,6 +81,9 @@
             <compilerarg value="-parameters"/>
             <classpath refid="test.classpath"/>
         </javac>
+        <copy todir="${build.test.classes}" failonerror="false">
+            <fileset dir="${src.test.resources}"/>
+        </copy>
     </target>
 
     <target name="test" depends="compile-tests" description="Exécuter les tests JUnit 5">
@@ -95,13 +101,39 @@
         </java>
     </target>
 
+    <target name="test-mysql" depends="compile-tests" description="Exécuter les tests applicatifs sur la base MySQL dédiée">
+        <property environment="env"/>
+        <fail message="STAGEENSA_TEST_DB_URL doit désigner la base dédiée stageensa_test.">
+            <condition>
+                <not>
+                    <matches string="${env.STAGEENSA_TEST_DB_URL}" pattern="^jdbc:mysql://[^/]+/stageensa_test(\?.*)?$"/>
+                </not>
+            </condition>
+        </fail>
+        <java classname="org.junit.platform.console.ConsoleLauncher" fork="true" failonerror="true">
+            <sysproperty key="stageensa.mysql.integration" value="true"/>
+            <classpath>
+                <pathelement location="${build.test.classes}"/>
+                <path refid="test.classpath"/>
+            </classpath>
+            <arg value="execute"/>
+            <arg value="--select-class=ma.ensa.stageensa.AccountsIntegrationTest"/>
+            <arg value="--select-class=ma.ensa.stageensa.RecruitmentIntegrationTest"/>
+            <arg value="--select-class=ma.ensa.stageensa.ConventionIntegrationTest"/>
+            <arg value="--reports-dir=${build.dir}/mysql-test-reports"/>
+        </java>
+    </target>
+
     <target name="war" depends="compile" description="Construire le WAR déployable (sans JAR test/provided)">
+        <available file="${frontend.dist}/index.html" property="frontend.built"/>
+        <fail unless="frontend.built" message="Compiler le frontend au préalable avec npm.cmd run build dans frontend."/>
         <mkdir dir="${dist.dir}"/>
         <war destfile="${dist.dir}/${war.name}" needxmlfile="false">
             <classes dir="${build.classes}"/>
             <lib dir="${lib.compile}" includes="*.jar"/>
             <lib dir="${lib.runtime}" includes="*.jar"/>
             <fileset dir="${src.main.webapp}"/>
+            <fileset dir="${frontend.dist}"/>
         </war>
     </target>
 

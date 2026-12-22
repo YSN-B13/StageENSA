@@ -74,7 +74,7 @@ Le PDF impose Spring Boot et des sources frontend Angular ou React (p.9–10). L
 
 Plan proposé pour un projet initialisé de zéro : 12–15 décembre cadrage, conception et preuve technique ; 16–19 décembre socle et sécurité ; 20–24 décembre offres et candidatures ; 25–28 décembre conventions et suivi ; 29 décembre–2 janvier soutenances, statistiques, tests et rapport ; 3 janvier répétition et gel ; 4 janvier livraison ; 7 janvier soutenance. Ce calendrier est indicatif et doit être ajusté selon les résultats réels.
 
-Le binôme valide les décisions ensemble. Antigravity est un assistant de développement, pas le décideur métier. PStack fournit une méthode de travail rigoureuse adaptée au contexte ; aucune installation Cursor native dans Antigravity n'est supposée. Voir le PRD pour les contrôles et le workflow.
+Le binôme valide les décisions ensemble. OpenAI Codex est un assistant de développement, pas le décideur métier. PStack fournit une méthode de travail rigoureuse adaptée au contexte ; le skill du workspace décrit son application dans Codex. Voir le PRD pour les contrôles et le workflow.
 
 ## 10. Décisions ouvertes
 

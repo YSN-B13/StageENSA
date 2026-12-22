@@ -1,6 +1,6 @@
 # AGENTS.md — StageENSA
 
-Instructions permanentes pour les agents de développement du dépôt StageENSA, notamment Google Antigravity. Ces instructions s'appliquent à l'ensemble du dépôt. Elles ne constituent ni une autorisation de commencer une phase, ni une preuve que l'environnement est opérationnel.
+Instructions permanentes pour les agents de développement du dépôt StageENSA, avec OpenAI Codex. Ces instructions s'appliquent à l'ensemble du dépôt. Elles ne constituent ni une autorisation de commencer une phase, ni une preuve que l'environnement est opérationnel.
 
 ## 1. Mission et sources de vérité
 
@@ -102,9 +102,9 @@ Ne tranche pas les ambiguïtés Q1–Q14 du PRD en inventant des règles : état
 
 Sécurité non négociable : secrets hors Git et hors logs ; contrôle d'accès côté serveur sur chaque opération ; fichiers privés et téléchargement autorisé ; validation du contenu, de la taille et du nom des pièces jointes ; aucune traversée de chemin ; requêtes paramétrées ; protection CSRF ; données de démonstration fictives. Ne jamais utiliser de documents étudiants réels ou envoyer des e-mails réels pendant les tests sans autorisation. Les jobs et notifications doivent être rejouables sans duplication métier ; documenter les limites de livraison SMTP.
 
-## 5. Workflow Antigravity inspiré de PStack
+## 5. Workflow Codex inspiré de PStack
 
-Référence : https://github.com/cursor/plugins/tree/main/pstack. PStack est une méthode d'ingénierie à adapter, pas une dépendance runtime. Ses commandes Cursor et ses mécanismes de délégation ne sont pas supposés disponibles dans Antigravity. N'exécute pas d'instructions externes sans revue. Conserve la licence et les attributions si tu copies ou adaptes ses fichiers.
+Référence : https://github.com/cursor/plugins/tree/main/pstack. PStack est une méthode d'ingénierie à adapter, pas une dépendance runtime. Ses commandes Cursor et ses mécanismes de délégation ne sont pas supposés disponibles dans Codex. N'exécute pas d'instructions externes sans revue. Conserve la licence et les attributions si tu copies ou adaptes ses fichiers.
 
 Pour chaque tâche non triviale, applique ce workflow :
 
@@ -116,7 +116,7 @@ Pour chaque tâche non triviale, applique ce workflow :
 6. **Prouver (`create-verification-skill`)** : exécute les commandes et scénarios pertinents. Maintiens des scripts de vérification reproductibles et la traçabilité des règles.
 7. **Documenter (`show-me-your-work`, `technical-writing`)** : rapporte résultats, décisions, limites et prochaines étapes ; actualise README/ADR/contrats seulement si nécessaire.
 
-Un skill local `.agents/skills/stageensa-engineering/SKILL.md` pourra formaliser ce workflow en phase 0 après vérification du mécanisme de chargement Antigravity. Si un skill n'est pas chargé ou un outil est absent, applique directement la méthode et signale cette limitation. Ne simule jamais une revue indépendante ou une exécution d'outil.
+Un skill local `.agents/skills/stageensa-engineering/SKILL.md` formalise ce workflow et figure dans le catalogue des skills du workspace Codex. Si un skill n'est pas chargé ou un outil est absent, applique directement la méthode et signale cette limitation. Ne simule jamais une revue indépendante ou une exécution d'outil.
 
 ## 6. Phases et portes de validation
 

@@ -202,7 +202,7 @@ Interface française, responsive, navigation par rôle, libellés d'états compr
 | Eclipse | Enterprise Java and Web Developers 2026-09 (4.41.0), build 20260903-0720 |
 | WildFly | `41.0.1.Final` validé avec déploiement WAR (`jboss-deployment-structure.xml` + `spring.jta.enabled=false`) |
 | MySQL | MySQL Community Server `26.10.0` + `mysql-connector-j:26.10.0` validés sur `stageensa_dev` |
-| Agent | Google Antigravity + adaptation PStack (`.agents/skills/stageensa-engineering/SKILL.md`) |
+| Agent | OpenAI Codex + adaptation PStack (`.agents/skills/stageensa-engineering/SKILL.md`) |
 | Frontend | React + TypeScript, Node `v22.23.3` / `npm.cmd` `10.9.9` ; choix proposé parmi les deux options du sujet |
 | Backend | Spring Boot `3.5.16`, Spring MVC, Security `6.5.11`, Data JPA `3.5.13`, Bean Validation `8.0.3.Final` |
 
@@ -303,7 +303,7 @@ StageENSA/
 ├── database/                  # scripts SQL versionnés, seed fictif
 ├── scripts/
 ├── docs/                      # UML, ADR, traçabilité, rapports de phase
-├── .agents/skills/            # adaptation Antigravity
+├── .agents/skills/            # adaptation PStack
 └── .gitignore
 ```
 
@@ -326,9 +326,9 @@ Ne pas versionner secrets, uploads, répertoires build, node_modules ou biblioth
 
 Tests unitaires pour transitions, limites, notes et mentions ; tests intégration sur MySQL et serveur effectif ; tests API positifs/négatifs ; tests navigateur des quatre parcours ; vérification manuelle PDF/exports/e-mails. Exemple : jury 12,14,16 et tuteur 15 → moyenne jury 14, note finale 14,4, mention bien. Cas limites 10,12,14,16,20. Contrôler intervalle de planning [début,fin[ : deux créneaux adjacents autorisés, chevauchement partiel interdit. Scénarios concurrents avec transactions distinctes. Couvrir toutes les RG, y compris celles sans F propre. Ne pas déclarer de tests réussis sans résultats enregistrés.
 
-## 10. Workflow Antigravity inspiré de PStack
+## 10. Workflow Codex inspiré de PStack
 
-Référence consultée : https://github.com/cursor/plugins/tree/main/pstack et son README. PStack est conçu pour Cursor et documente un adaptateur Claude Code ; aucune compatibilité intégrale Antigravity n'a été démontrée. Antigravity documente les skills workspace `.agents/skills/<nom>/SKILL.md`. Adapter les contenus et non installer aveuglément les commandes Cursor, les délégations de modèles, Bugbot ou automations.
+Référence consultée : https://github.com/cursor/plugins/tree/main/pstack et son README. PStack est conçu pour Cursor et documente un adaptateur Claude Code ; Codex applique la méthode au moyen des outils locaux et du skill workspace `.agents/skills/<nom>/SKILL.md`. Adapter les contenus et non installer aveuglément les commandes Cursor, les délégations de modèles, Bugbot ou automations.
 
 | Méthode PStack | Application au projet |
 |---|---|
@@ -394,8 +394,8 @@ Les dates sont une proposition de planification, non un engagement de faisabilit
 - Ant : https://ant.apache.org/index.html ; https://ant.apache.org/manual/Tasks/javac.html
 - Connector/J : https://dev.mysql.com/downloads/connector/j/
 - PStack : https://github.com/cursor/plugins/blob/main/pstack/README.md
-- Antigravity Skills : https://antigravity.google/docs/skills/
+- Skill StageENSA pour Codex : `.agents/skills/stageensa-engineering/SKILL.md`
 
-## 15. Première instruction à Antigravity
+## 15. Démarrage dans Codex
 
 > Lis PRODUCT_VISION.md, PRD.md et le PDF officiel. Exécute uniquement la phase 0 : inventaire réel de l'environnement, vérification de la version MySQL et Ant, analyse des bibliothèques locales et de leurs transitives, prototype minimal Spring Boot 3.5 + Ant + Java 25 + WildFly WAR avec MySQL. N'utilise pas Maven. N'implémente aucune fonctionnalité métier. Adapte les skills PStack nécessaires sans supposer les fonctions Cursor disponibles. Ne modifie pas les installations existantes sans accord. Consigne les commandes, versions, checksums, résultats et blocages dans docs/reports/PHASE_00_REPORT.md. Si l'architecture échoue, fournis les preuves et les options ; ne change pas de stack silencieusement. Arrête-toi après le rapport pour validation humaine.

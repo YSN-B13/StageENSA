@@ -1,11 +1,11 @@
 ---
 name: stageensa-engineering
-description: Workflow d'ingénierie StageENSA adapté de PStack pour Antigravity (comprendre, analyser, planifier, implémenter en TDD, vérifier, prouver, documenter). À utiliser pour toute tâche non triviale du projet StageENSA.
+description: Workflow d'ingénierie StageENSA adapté de PStack pour Codex (comprendre, analyser, planifier, implémenter en TDD, vérifier, prouver, documenter). À utiliser pour toute tâche non triviale du projet StageENSA.
 ---
 
 # StageENSA Engineering Workflow (Adaptation PStack)
 
-> **Attribution et licence :** Ce workflow adapte les principes de la méthode [PStack](https://github.com/cursor/plugins/tree/main/pstack) (Cursor plugin, licence MIT/dépôt source) pour Google Antigravity dans le cadre du projet académique StageENSA. PStack est utilisé uniquement comme méthodologie de développement, sans dépendance runtime ni mécanismes spécifiques à Cursor (commandes slash Cursor, délégations de modèles propriétaires, Bugbot ou automations externes).
+> **Attribution et licence :** Ce workflow adapte les principes de la méthode [PStack](https://github.com/cursor/plugins/tree/main/pstack) (Cursor plugin, licence MIT/dépôt source) pour OpenAI Codex dans le cadre du projet académique StageENSA. PStack est utilisé uniquement comme méthodologie de développement, sans dépendance runtime ni mécanismes spécifiques à Cursor (commandes slash Cursor, délégations de modèles propriétaires, Bugbot ou automations externes).
 
 ## Règles préalables
 
@@ -34,12 +34,12 @@ description: Workflow d'ingénierie StageENSA adapté de PStack pour Antigravity
 - Implémenter le minimum nécessaire dans la couche service/domaine, rejouer le test, puis refactoriser proprement.
 
 ### 5. Vérifier (`interrogate`)
-- Relire le diff complet de manière critique : violations de règles métier, failles d'accès (rôle, propriété, filière, année), conditions de course concurrentes, régressions, absence de secrets dans le code/logs.
+- Analyser le rayon d’impact et la cause des défauts (`blast-radius`, `why`), retirer le code inutile (`unslop`) et relire le diff : violations de règles métier, failles d'accès (rôle, propriété, filière, année), conditions de course concurrentes, régressions, absence de secrets dans le code/logs.
 - Remplacer toute vérification automatique Cursor absente par une revue explicite et des tests déterministes.
 
 ### 6. Prouver (`create-verification-skill`)
 - Exécuter les commandes réelles (`ant verify`, tests unitaires, tests d'intégration MySQL, build frontend, déploiement WildFly si applicable).
-- Distinguer strictement **PASS**, **FAIL**, **BLOQUÉ** et **NON EXÉCUTÉ**. Ne jamais simuler un résultat.
+- Distinguer strictement **PASS**, **FAIL**, **BLOCKED** et **PENDING**. Ne jamais simuler un résultat.
 
 ### 7. Documenter (`show-me-your-work`, `technical-writing`)
 - Produire ou mettre à jour `docs/reports/PHASE_XX_REPORT.md` avec commandes exactes, versions, checksums, résultats, écarts et questions ouvertes.
