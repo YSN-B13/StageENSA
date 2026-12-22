@@ -6,14 +6,15 @@ COPY frontend/index.html frontend/tsconfig.json frontend/vite.config.mjs ./
 COPY frontend/src/ src/
 RUN npm run build
 
-FROM eclipse-temurin:25.0.5.1_2-jdk-noble AS build
+FROM maven:3.9.11-eclipse-temurin-25@sha256:407c4423cec0cf2981055bc2c6c0dc211d9605b6669279b95997f2d1c7e91e2c AS build
 WORKDIR /build
-COPY .mvn/ .mvn/
-COPY --chmod=755 mvnw ./
 COPY pom.xml ./
 COPY backend/src/main/ backend/src/main/
 COPY --from=frontend /build/frontend/dist/ frontend/dist/
-RUN ./mvnw -B -ntp -Dfrontend.skip=true -Dmaven.test.skip=true package
+RUN --mount=type=cache,target=/root/.m2 \
+    for attempt in 1 2 3; do \
+      mvn -B -ntp -Dfrontend.skip=true -Dmaven.test.skip=true package && exit 0; \
+    done; exit 1
 
 FROM eclipse-temurin:25.0.5.1_2-jre-noble
 WORKDIR /app
