@@ -67,6 +67,6 @@ Installer Java 25 et Node 22 avec npm. Le Maven Wrapper télécharge Maven et le
 
 Le proxy Vite transmet `/api` au port 8080. Ajuster `STAGEENSA_VITE_BACKEND` et `SERVER_CONTEXT_PATH` si nécessaire. L’option `-Dfrontend.skip=true` sert au développement du backend et à Docker, qui fournit son propre `frontend/dist`.
 
-Pour les tests MySQL, fournir une base vierge dédiée nommée `stageensa_test` et renseigner `STAGEENSA_TEST_DB_URL`, `STAGEENSA_TEST_DB_USER` et `STAGEENSA_TEST_DB_PASSWORD`. Flyway crée son schéma. Sur l’instance isolée, le compte de test doit pouvoir lire `performance_schema.data_lock_waits` et `performance_schema.threads` pour observer les verrous. Les rapports Java se trouvent dans `target/surefire-reports` et `target/failsafe-reports`.
+Pour les tests MySQL, fournir une base vierge dédiée nommée `stageensa_test` et renseigner `STAGEENSA_TEST_DB_URL`, `STAGEENSA_TEST_DB_USER` et `STAGEENSA_TEST_DB_PASSWORD`. Flyway crée son schéma. Sur l’instance isolée, le compte de test doit pouvoir lire `performance_schema.data_lock_waits`, `performance_schema.data_locks` et `performance_schema.threads` pour observer les verrous. Les rapports Java se trouvent dans `target/surefire-reports` et `target/failsafe-reports`.
 
 Le scénario navigateur `node scripts/verify-stageensa-ui.cjs` utilise quatre comptes fictifs, un PDF de test et la variable `STAGEENSA_RECETTE_URL`. Voir les variables attendues dans le script et les données de recette dans le [scénario de démonstration](docs/DEMO_SCENARIO.md).

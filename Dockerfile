@@ -2,7 +2,8 @@ FROM node:22.23.3-bookworm-slim AS frontend
 WORKDIR /build/frontend
 COPY frontend/package*.json ./
 RUN npm ci
-COPY frontend/ ./
+COPY frontend/index.html frontend/tsconfig.json frontend/vite.config.mjs ./
+COPY frontend/src/ src/
 RUN npm run build
 
 FROM eclipse-temurin:25.0.5.1_2-jdk-noble AS build

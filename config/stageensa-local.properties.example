@@ -1,10 +1,10 @@
-# Copier vers config/stageensa-local.properties (non versionné) et pointer STAGEENSA_CONFIG_FILE si besoin,
+# Copier vers config/stageensa-local.properties (non versionné) et le charger explicitement avec
+# --spring.config.additional-location=file:./config/stageensa-local.properties,
 # ou définir les variables d'environnement STAGEENSA_DB_URL, STAGEENSA_DB_USER, STAGEENSA_DB_PASSWORD.
 # Ne jamais commiter de mot de passe réel.
 
-spring.profiles.active=mysql
-STAGEENSA_DB_URL=jdbc:mysql://localhost:3306/stageensa_dev?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&createDatabaseIfNotExist=false
-STAGEENSA_DB_USER=stageensa_dev
+STAGEENSA_DB_URL=jdbc:mysql://localhost:3306/stageensa?connectionTimeZone=UTC
+STAGEENSA_DB_USER=stageensa
 STAGEENSA_DB_PASSWORD=<MOT_DE_PASSE_DEV>
 
 # Bootstrap idempotent du premier coordinateur (fournir localement, jamais versionné dans Git)
@@ -16,7 +16,7 @@ STAGEENSA_DB_PASSWORD=<MOT_DE_PASSE_DEV>
 # stageensa.bootstrap.filiere=IID
 
 # Choisir un répertoire privé, accessible uniquement au compte serveur.
-# STAGEENSA_UPLOAD_DIR=D:/stageensa-prive/documents
+# STAGEENSA_UPLOAD_DIR=./stageensa-uploads
 
 # Pour Mailpit local avec des destinataires fictifs uniquement.
 # STAGEENSA_MAIL_ENABLED=true

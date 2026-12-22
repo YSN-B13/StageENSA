@@ -20,3 +20,8 @@ backend/src/main/resources/*local*.properties
 !frontend/vite.config.mjs
 !frontend/src/
 !frontend/src/**
+frontend/node_modules
+frontend/dist
+frontend/test
+backend/src/test
+backend/src/main/resources/**/*.local.properties
