@@ -4,7 +4,9 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import ma.ensa.stageensa.common.ResourceNotFoundException;
+import ma.ensa.stageensa.parameters.GradeThresholds;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -49,6 +51,16 @@ class DefenseRepository {
     Long defenseId(Long convention) {
         return jdbc.queryForList("select id from soutenance where convention_id=?", Long.class, convention)
                 .stream().findFirst().orElse(null);
+    }
+
+    GradeThresholds gradeThresholds(Long convention, BigDecimal admission) {
+        var defaults = GradeThresholds.DEFAULTS;
+        return jdbc.queryForObject("""
+                select seuil_assez_bien,seuil_bien,seuil_tres_bien from convention where id=?
+                """, (rs, row) -> new GradeThresholds(admission,
+                        Objects.requireNonNullElse(rs.getBigDecimal(1), defaults.assezBien()),
+                        Objects.requireNonNullElse(rs.getBigDecimal(2), defaults.bien()),
+                        Objects.requireNonNullElse(rs.getBigDecimal(3), defaults.tresBien())), convention);
     }
 
     List<Long> ids(String predicate, Long scope, int limit, long offset) {

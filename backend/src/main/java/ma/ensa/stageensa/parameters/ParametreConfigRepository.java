@@ -15,5 +15,5 @@ public interface ParametreConfigRepository extends JpaRepository<ParametreConfig
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from ParametreConfig p where p.cle in :keys order by p.cle")
-    List<ParametreConfig> lockDurationBounds(List<String> keys);
+    List<ParametreConfig> lockParameters(List<String> keys);
 }

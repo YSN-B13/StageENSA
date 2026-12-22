@@ -1,5 +1,7 @@
 package ma.ensa.stageensa.defenses;
 
+import static ma.ensa.stageensa.parameters.GradeThresholds.DEFAULTS;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.math.BigDecimal;
@@ -12,17 +14,17 @@ class DefensePolicyTest {
 
     @Test
     void appliesJuryAndTutorWeightsAndTheMentionBoundaries() {
-        var result = DefensePolicy.grade(List.of(n("12"), n("14"), n("16")), n("15"), n(".60"), n("10"));
+        var result = DefensePolicy.grade(List.of(n("12"), n("14"), n("16")), n("15"), n(".60"), DEFAULTS);
         assertEquals(n("14.00"), result.juryAverage());
         assertEquals(n("14.40"), result.finalGrade());
         assertEquals("BIEN", result.mention());
-        assertEquals("PASSABLE", DefensePolicy.grade(List.of(n("10"), n("10"), n("10")), n("10"), n(".60"), n("10")).mention());
-        assertFalse(DefensePolicy.grade(List.of(n("9.99"), n("9.99"), n("9.99")), n("9.99"), n(".60"), n("10")).admitted());
+        assertEquals("PASSABLE", DefensePolicy.grade(List.of(n("10"), n("10"), n("10")), n("10"), n(".60"), DEFAULTS).mention());
+        assertFalse(DefensePolicy.grade(List.of(n("9.99"), n("9.99"), n("9.99")), n("9.99"), n(".60"), DEFAULTS).admitted());
     }
 
     @Test
     void roundsTheWeightedResultOnlyAfterApplyingTheExactJuryAverage() {
-        var result = DefensePolicy.grade(List.of(n("10"), n("10"), n("10.07")), n("10"), n(".60"), n("10"));
+        var result = DefensePolicy.grade(List.of(n("10"), n("10"), n("10.07")), n("10"), n(".60"), DEFAULTS);
         assertEquals(n("10.02"), result.juryAverage());
         assertEquals(n("10.01"), result.finalGrade());
     }
@@ -30,9 +32,9 @@ class DefensePolicyTest {
     @Test
     void rejectsMissingJurorsAndGradesOutsideTheScale() {
         assertThrows(BadRequestException.class,
-                () -> DefensePolicy.grade(List.of(n("10"), n("10")), n("10"), n(".60"), n("10")));
+                () -> DefensePolicy.grade(List.of(n("10"), n("10")), n("10"), n(".60"), DEFAULTS));
         assertThrows(BadRequestException.class,
-                () -> DefensePolicy.grade(List.of(n("20.01"), n("10"), n("10")), n("10"), n(".60"), n("10")));
+                () -> DefensePolicy.grade(List.of(n("20.01"), n("10"), n("10")), n("10"), n(".60"), DEFAULTS));
     }
 
 }

@@ -29,7 +29,7 @@ Le manifeste Java verrouille les versions et les empreintes. `verify` exécute l
 ## Préparer MySQL
 
 1. Sur la base de développement, créer `stageensa_dev` avec `database/init-dev.sql` en utilisant un compte administrateur autorisé. Créer un utilisateur applicatif propre à la base.
-2. Dans le client MySQL, sélectionner explicitement `stageensa_dev` et contrôler `SELECT DATABASE(), VERSION();`. Depuis la racine du projet, appliquer avec `SOURCE` les fichiers `database/schema-v1.sql`, `database/seed-referentials.sql`, puis `database/schema-v2.sql` à `database/schema-v6.sql` dans l’ordre. Sur une base déjà au schéma v5, faire une sauvegarde puis appliquer seulement `schema-v6.sql`. Les migrations SQL s’appliquent une seule fois.
+2. Dans le client MySQL, sélectionner explicitement `stageensa_dev` et contrôler `SELECT DATABASE(), VERSION();`. Depuis la racine du projet, appliquer avec `SOURCE` les fichiers `database/schema-v1.sql`, `database/seed-referentials.sql`, puis `database/schema-v2.sql` à `database/schema-v7.sql` dans l’ordre. Sur une base déjà au schéma v6, faire une sauvegarde puis appliquer seulement `schema-v7.sql`. Les migrations SQL s’appliquent une seule fois.
 3. Copier `config/stageensa-local.properties.example` vers un fichier local privé. Choisir explicitement le profil `mysql` et renseigner le JDBC, les identifiants et le chemin privé des CV. Définir `STAGEENSA_CONFIG_FILE` dans l’environnement de WildFly vers ce fichier, avec un chemin absolu à barres obliques.
 4. Pour créer le premier coordinateur, activer temporairement `stageensa.bootstrap.enabled=true` et compléter les champs commentés dans le fichier exemple. Utiliser un mot de passe unique de 12 caractères minimum, limité à 72 octets en UTF-8. Le bootstrap exige une filière active, fonctionne au démarrage et ne recrée aucun coordinateur dès qu’un compte de ce rôle existe. Retirer les propriétés de bootstrap après le premier démarrage réussi.
 
@@ -42,6 +42,10 @@ Copier `build.properties.example` vers `build.properties` et renseigner `wildfly
 Pour un serveur de développement Vite, utiliser `npm.cmd run dev` depuis `frontend` et ouvrir `http://localhost:5173/stageensa/`. Le proxy transmet les routes API vers WildFly sur `localhost:8080`.
 
 ## Vérifier les intégrations
+
+Le lockfile frontend installe Playwright avec `npm.cmd ci`. Lancer `npm.cmd exec playwright install chromium` depuis `frontend` pour installer Chromium, ou renseigner `BROWSER_EXECUTABLE` avec le chemin d’un Chrome local.
+
+Pour la recette CSV, restaurer la base fictive et les documents sur une copie dédiée `stageensa_rc_multifiliere`. Le script `scripts/prepare-stageensa-multitrack-fixture.ps1` prépare la répartition des inscriptions et le deuxième coordinateur. Fournir son empreinte BCrypt via un fichier privé. Après déploiement sur cette copie, `scripts/verify-stageensa-csv.ps1` compare les exports à MySQL au moyen de deux comptes coordinateurs et des trois autres rôles de recette, transmis en `PSCredential`.
 
 Sur une base MySQL StageENSA déjà créée et vide, `scripts/install-stageensa-schema.ps1` applique la chaîne complète. Le fichier d’options MySQL reste local et privé. Le script contrôle le nom et l’état vide du schéma avant la première instruction.
 

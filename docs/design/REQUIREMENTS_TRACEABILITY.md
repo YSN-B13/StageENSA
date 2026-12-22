@@ -4,6 +4,8 @@
 
 ## Résultats de vérification Phases 6 et 6.1
 
+Le candidat v7 vérifie les courses MySQL entre archivage et expiration ou rappels. La matrice exhaustive des mutations HTTP reste ouverte pour RG48. Les seuils de mention RG46 sont configurables et figés à la validation de la convention. Les contrôles de tous les paramètres restent à compléter. [Rapport de préparation à la livraison](../reports/FINAL_RELEASE_REPORT.md)
+
 La mission de livraison a ajouté la régression RG13/RG48 dans `RecruitmentIntegrationTest.scheduledClosureReconcilesCapacityAndPreservesArchivedOffers`. Elle a réussi en Java isolé et sur MySQL 26.10.0. La concurrence de deux jobs sur la même offre est vérifiée pour RG13. Voir le [rapport de préparation à la livraison](../reports/FINAL_RELEASE_REPORT.md).
 
 Les preuves proviennent des suites Ant et MySQL, de la recette HTTP et des parcours Playwright. Les commandes et décomptes figurent dans les rapports [Phase 6](../reports/PHASE_06_REPORT.md) et [Phase 6.1](../reports/PHASE_06_01_REPORT.md).
@@ -48,7 +50,7 @@ Les preuves proviennent des suites Ant et MySQL, de la recette HTTP et des parco
 | F7.1 | PARTIAL | Comptes et Conventions · transactions, destinataires et déduplication. |
 | F7.2 | PASS | Playwright · tableau étudiant en trois formats, candidatures et conventions comparées à l’API et section échéances affichée. |
 | F7.3 | PASS | Conventions · taux et filière |
-| F7.4 | PARTIAL | Trois CSV téléchargés dans le navigateur pour une année archivée et refusés à un étudiant par HTTP. Vérification complète des données et des filières à poursuivre. |
+| F7.4 | PASS | Les trois CSV comparés ligne par ligne avec un SQL indépendant par HTTP. Deux filières, cinq années, archives, en-têtes, cas vides, caractères spéciaux, neutralisation de formule et neuf refus hors rôle. [Script](../../scripts/verify-stageensa-csv.ps1) |
 | F7.5 | PASS | Comptes et Conventions · journal et motifs |
 
 | Règle | Statut | Implémentation | Preuve ou vérification restante |

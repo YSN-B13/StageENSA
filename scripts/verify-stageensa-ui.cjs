@@ -1,11 +1,15 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
 const path = require('node:path')
+const { createRequire } = require('node:module')
 
 const env = process.env
 const base = env.STAGEENSA_RECETTE_URL
 assert.match(base ?? '', /^http:\/\/127\.0\.0\.1:\d+\/stageensa\/$/)
-const { chromium } = require(env.PLAYWRIGHT_MODULE || 'playwright')
+const frontendRequire = createRequire(path.join(__dirname, '../frontend/package.json'))
+const { chromium } = env.PLAYWRIGHT_MODULE
+  ? require(env.PLAYWRIGHT_MODULE)
+  : frontendRequire('playwright')
 const screenshots = env.STAGEENSA_SCREENSHOTS || 'docs/screenshots/phase-06-01'
 const roles = [
   ['etudiant', 'Prochaines échéances'],

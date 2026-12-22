@@ -1,12 +1,14 @@
 # Recette finale StageENSA
 
-**Dernière vérification · NO-GO pour la version finale.** Les suites isolée et MySQL comptent chacune 27 tests réussis, dont la nouvelle régression de clôture. La preuve RG13 inter-instance porte le total à 77 PASS et 7 PARTIAL. Les résultats de cette mission et les preuves restant à obtenir figurent dans le [rapport de préparation à la livraison](FINAL_RELEASE_REPORT.md).
+**Clôture v7 · NO-GO.** La référence RC est sauvegardée dans `ab58ef4`. Le candidat v7 a réussi 27 tests Java isolés, 31 MySQL, trois frontend et le rejeu Playwright sur les quatre rôles. F7.4 a réussi les comparaisons HTTP/SQL sur deux filières. Le total atteint 78 PASS et 6 PARTIAL. Voir les preuves de migration et de régression dans le [rapport de préparation à la livraison](FINAL_RELEASE_REPORT.md).
+
+**Vérification du RC précédent.** Les suites isolée et MySQL comptaient chacune 27 tests réussis. La preuve RG13 inter-instance avait porté le total à 77 PASS et 7 PARTIAL.
 
 Ce relevé distingue les résultats vérifiés et les travaux restant à clôturer avant validation académique. Voir le [rapport Phase 6.1](PHASE_06_01_REPORT.md) et la [matrice des exigences](../design/REQUIREMENTS_TRACEABILITY.md).
 
 | Porte de sortie | Résultat |
 |---|---|
-| 36 fonctionnalités et 48 règles traçables | 77 PASS et 7 PARTIAL. Chaque entrée a un résultat et une référence de vérification. |
+| 36 fonctionnalités et 48 règles traçables | 78 PASS et 6 PARTIAL. Chaque entrée a un résultat et une référence de vérification. |
 | Suites automatisées et installation | PASS |
 | Restauration MySQL et PDF | PASS |
 | Recette HTTP stage d’été | PASS |

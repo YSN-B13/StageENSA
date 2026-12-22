@@ -17,7 +17,7 @@ $state = & $client @connect -e "SELECT DATABASE(); SELECT COUNT(*) FROM informat
 if ($LASTEXITCODE -or $state[0] -cne $Database -or $state[1] -ne '0') {
     throw 'Sélectionnez une base StageENSA déjà créée et vide.'
 }
-$steps = 'schema-v1.sql', 'seed-referentials.sql', 'schema-v2.sql', 'schema-v3.sql', 'schema-v4.sql', 'schema-v5.sql', 'schema-v6.sql'
+$steps = 'schema-v1.sql', 'seed-referentials.sql', 'schema-v2.sql', 'schema-v3.sql', 'schema-v4.sql', 'schema-v5.sql', 'schema-v6.sql', 'schema-v7.sql'
 foreach ($step in $steps) {
     Get-Content -LiteralPath (Join-Path $root "database/$step") -Raw -Encoding utf8 | & $client @connect
     if ($LASTEXITCODE) {

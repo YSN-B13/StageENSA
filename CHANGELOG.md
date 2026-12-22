@@ -2,6 +2,10 @@
 
 ## 1.0.0 — Release Candidate en vérification
 
+- Les jobs d’expiration et de rappel respectent le verrou transactionnel de l’archivage.
+- Les seuils de mention sont configurables et figés à la validation de la convention.
+- Playwright est verrouillé pour la recette des quatre rôles.
+
 - Le job de clôture traite les offres dont toutes les places ont été confirmées, en plus des offres arrivées à échéance.
 - La clôture planifiée prend le verrou de l’année universitaire afin de respecter son archivage.
 - Une régression vérifie la clôture par capacité, les réservations seules, le rejeu et l’absence de clôture sur une année archivée.

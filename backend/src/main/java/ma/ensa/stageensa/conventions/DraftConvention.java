@@ -2,6 +2,8 @@ package ma.ensa.stageensa.conventions;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.util.Objects;
+import ma.ensa.stageensa.parameters.GradeThresholds;
 import java.time.Instant;
 import java.time.LocalDate;
 import ma.ensa.stageensa.applications.Application;
@@ -49,6 +51,12 @@ public class DraftConvention {
     Integer delaiRapports;
     @Column(precision = 5, scale = 2)
     BigDecimal seuilAdmission;
+    @Column(precision = 5, scale = 2)
+    BigDecimal seuilAssezBien;
+    @Column(precision = 5, scale = 2)
+    BigDecimal seuilBien;
+    @Column(precision = 5, scale = 2)
+    BigDecimal seuilTresBien;
 
     protected DraftConvention() {}
 
@@ -67,6 +75,14 @@ public class DraftConvention {
     public Integer getPeriodiciteRapports() { return periodiciteRapports; }
     public Integer getDelaiRapports() { return delaiRapports; }
     public BigDecimal getSeuilAdmission() { return seuilAdmission; }
+    public GradeThresholds getGradeThresholds() {
+        var defaults = GradeThresholds.DEFAULTS;
+        return new GradeThresholds(
+                Objects.requireNonNullElse(seuilAdmission, defaults.admission()),
+                Objects.requireNonNullElse(seuilAssezBien, defaults.assezBien()),
+                Objects.requireNonNullElse(seuilBien, defaults.bien()),
+                Objects.requireNonNullElse(seuilTresBien, defaults.tresBien()));
+    }
     Instant getSigneeLe() { return signeeLe; }
 
     public ConventionDtos.Details original() {

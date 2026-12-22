@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 import ma.ensa.stageensa.common.BadRequestException;
+import ma.ensa.stageensa.parameters.GradeThresholds;
 import ma.ensa.stageensa.supervision.EvaluationPolicy;
 
 final class DefensePolicy {
@@ -18,7 +19,7 @@ final class DefensePolicy {
         }
     }
 
-    static Result grade(List<BigDecimal> jury, BigDecimal tutor, BigDecimal juryWeight, BigDecimal threshold) {
+    static Result grade(List<BigDecimal> jury, BigDecimal tutor, BigDecimal juryWeight, GradeThresholds thresholds) {
         if (jury.size() != 3) throw new BadRequestException("JURY_NOTES", "Trois notes de jury sont requises.");
         jury.forEach(DefensePolicy::validateNote);
         validateNote(tutor);
@@ -26,7 +27,7 @@ final class DefensePolicy {
         var tutorWeight = BigDecimal.ONE.subtract(juryWeight);
         var weightedSum = jurySum.multiply(juryWeight).add(tutor.multiply(tutorWeight).multiply(THREE));
         var grade = weightedSum.divide(THREE, 2, RoundingMode.HALF_UP);
-        var mention = EvaluationPolicy.mention(grade, threshold);
+        var mention = EvaluationPolicy.mention(grade, thresholds);
         return new Result(jurySum.divide(THREE, 2, RoundingMode.HALF_UP), grade, mention != null, mention);
     }
 

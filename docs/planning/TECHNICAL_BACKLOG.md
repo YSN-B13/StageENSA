@@ -2,7 +2,9 @@
 
 ## Préparation de la livraison 1.0.0
 
-Le job de clôture traite désormais les offres complètes. La course entre deux jobs est vérifiée sur WildFly. La prise du verrou d’archivage reste à vérifier et à compléter pour l’expiration des acceptations et les jobs de rappels. Le paramétrage des seuils de mention doit préserver les résultats historiques. Les sept exigences ouvertes et leurs preuves manquantes figurent dans le [rapport de préparation à la livraison](../reports/FINAL_RELEASE_REPORT.md).
+Les jobs d’expiration, d’alerte de signature et de rappel de rapport reprennent le verrou de l’année avant de créer une notification ou de muter une candidature. Les paramètres de mention sont livrés par la migration v7. La recette complète RG48, RG46 et les autres exigences encore ouvertes restent suivies dans le [rapport de préparation à la livraison](../reports/FINAL_RELEASE_REPORT.md).
+
+Le job de clôture traite les offres complètes. La course entre deux jobs est vérifiée sur WildFly. Le [rapport de préparation à la livraison](../reports/FINAL_RELEASE_REPORT.md) détaille les exigences ouvertes et leurs preuves manquantes.
 
 ## Mise à jour Phase 6.1
 

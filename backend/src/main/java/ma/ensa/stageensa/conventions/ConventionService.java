@@ -104,8 +104,11 @@ public class ConventionService {
         c.valideeLe = clock.now();
         c.periodiciteRapports = Math.toIntExact(parameters.getLongValue("RAPPORT_AVANCEMENT_FREQUENCE_JOURS", 15));
         c.delaiRapports = Math.toIntExact(parameters.getLongValue("RAPPORT_AVANCEMENT_DEPOT_APRES_FIN_JOURS", 15));
-        c.seuilAdmission = parameters.listAll().stream().filter(p -> p.getCle().equals("NOTE_SEUIL_ADMISSION"))
-                .map(p -> p.getValeurNumerique()).findFirst().orElse(BigDecimal.TEN);
+        var thresholds = parameters.gradeThresholds();
+        c.seuilAdmission = thresholds.admission();
+        c.seuilAssezBien = thresholds.assezBien();
+        c.seuilBien = thresholds.bien();
+        c.seuilTresBien = thresholds.tresBien();
         c.transition(ConventionStatus.A_VALIDER, ConventionStatus.VALIDEE, null);
         c.pdfValide = pdf.generate(view(c, c.original()));
         decision(c, user, "CONVENTION_VALIDEE", "La convention " + c.numero + " est disponible pour signature.");

@@ -275,6 +275,24 @@ class RecruitmentIntegrationTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named = "stageensa.mysql.integration", matches = "true")
+    void archivingPreventsAnAlreadySelectedAcceptanceFromExpiring() throws Exception {
+        Long offer = published(InternshipType.STAGE_ETE, 1).id();
+        Long id = accepted(offer, student);
+        var deadline = applications.detail(id, student).confirmationDeadline();
+        clock.setClock(Clock.fixed(deadline, ZoneOffset.UTC));
+        long studentBefore = notifications.unreadCount(student.getCompteId());
+        long companyBefore = notifications.unreadCount(company.getCompteId());
+
+        ArchiveRace.archiveWhileJobRuns(jdbc, year.getId(), expiration::expireAcceptances);
+        expiration.expireAcceptances();
+
+        assertEquals(ApplicationStatus.ACCEPTEE, applications.detail(id, student).statut());
+        assertEquals(studentBefore, notifications.unreadCount(student.getCompteId()));
+        assertEquals(companyBefore, notifications.unreadCount(company.getCompteId()));
+    }
+
+    @Test
     void scheduledClosureReconcilesCapacityAndPreservesArchivedOffers() {
         Long full = published(InternshipType.STAGE_ETE, 2).id();
         Long available = published(InternshipType.STAGE_ETE, 2).id();

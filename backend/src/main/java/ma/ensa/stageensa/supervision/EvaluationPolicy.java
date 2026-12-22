@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Collection;
 import ma.ensa.stageensa.common.BadRequestException;
+import ma.ensa.stageensa.parameters.GradeThresholds;
 
 public final class EvaluationPolicy {
     private EvaluationPolicy() {}
@@ -17,11 +18,11 @@ public final class EvaluationPolicy {
                 .divide(BigDecimal.valueOf(scores.size()), 2, RoundingMode.HALF_UP);
     }
 
-    public static String mention(BigDecimal grade, BigDecimal threshold) {
-        if (grade.compareTo(threshold) < 0) return null;
-        if (grade.compareTo(BigDecimal.valueOf(16)) >= 0) return "TRES_BIEN";
-        if (grade.compareTo(BigDecimal.valueOf(14)) >= 0) return "BIEN";
-        if (grade.compareTo(BigDecimal.valueOf(12)) >= 0) return "ASSEZ_BIEN";
+    public static String mention(BigDecimal grade, GradeThresholds thresholds) {
+        if (grade.compareTo(thresholds.admission()) < 0) return null;
+        if (grade.compareTo(thresholds.tresBien()) >= 0) return "TRES_BIEN";
+        if (grade.compareTo(thresholds.bien()) >= 0) return "BIEN";
+        if (grade.compareTo(thresholds.assezBien()) >= 0) return "ASSEZ_BIEN";
         return "PASSABLE";
     }
 }

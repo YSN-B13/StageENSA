@@ -223,7 +223,8 @@ public class ApplicationService {
         lockStudent(target.getStudentAccount());
         lockOffer(target.getOfferId());
         var application = get(id);
-        if (!application.getOffer().getAnneeUniversitaire().isCloturee() && application.expire(clock.now())) {
+        if (referentials.lockAndCheckYearMutable(application.getOffer().getAnneeUniversitaire())
+                && application.expire(clock.now())) {
             notifyExpiration(application);
         }
     }

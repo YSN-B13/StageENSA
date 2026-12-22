@@ -3,7 +3,6 @@ package ma.ensa.stageensa.supervision;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Objects;
 import ma.ensa.stageensa.accounts.Role;
 import ma.ensa.stageensa.common.*;
 import ma.ensa.stageensa.conventions.*;
@@ -12,6 +11,7 @@ import ma.ensa.stageensa.notifications.NotificationService;
 import ma.ensa.stageensa.offers.InternshipType;
 import ma.ensa.stageensa.offers.OfferService;
 import ma.ensa.stageensa.parameters.ParametreService;
+import ma.ensa.stageensa.referentials.ReferentialService;
 import ma.ensa.stageensa.security.CustomUserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -28,14 +28,15 @@ public class SupervisionService {
     private final TransactionalPdfStorage uploads;
     private final PdfStorageService storage;
     private final ParametreService parameters;
+    private final ReferentialService referentials;
     private final NotificationService notifications;
     private final NotificationOutboxRepository outbox;
     private final ClockProvider clock;
 
     SupervisionService(SupervisionRepository repository, DraftConventionRepository conventions, ConventionAccess access,
             ConventionService dossiers, TransactionalPdfStorage uploads, PdfStorageService storage,
-            ParametreService parameters, NotificationService notifications, NotificationOutboxRepository outbox,
-            ClockProvider clock) {
+            ParametreService parameters, ReferentialService referentials, NotificationService notifications,
+            NotificationOutboxRepository outbox, ClockProvider clock) {
         this.repository = repository;
         this.conventions = conventions;
         this.access = access;
@@ -43,6 +44,7 @@ public class SupervisionService {
         this.uploads = uploads;
         this.storage = storage;
         this.parameters = parameters;
+        this.referentials = referentials;
         this.notifications = notifications;
         this.outbox = outbox;
         this.clock = clock;
@@ -125,10 +127,10 @@ public class SupervisionService {
         }
         var average = EvaluationPolicy.average(request.notes().values());
         boolean nonPfe = c.getApplication().getOffer().getTypeOffre() != InternshipType.PFE;
-        BigDecimal threshold = Objects.requireNonNullElse(c.getSeuilAdmission(), BigDecimal.TEN);
+        var thresholds = c.getGradeThresholds();
         repository.evaluate(id, user.getCompteId(), c.getTuteur().getId(), request.appreciation().strip(), average,
-                nonPfe ? average : null, nonPfe ? average.compareTo(threshold) >= 0 : null,
-                nonPfe ? EvaluationPolicy.mention(average, threshold) : null, clock.now(), criteria, request.notes());
+                nonPfe ? average : null, nonPfe ? average.compareTo(thresholds.admission()) >= 0 : null,
+                nonPfe ? EvaluationPolicy.mention(average, thresholds) : null, clock.now(), criteria, request.notes());
         var student = c.getApplication().getEnrollment().getEtudiant().getCompte();
         notifications.notifyUser(student.getId(), student.getEmail(), "EVALUATION_TUTEUR", "Évaluation disponible",
                 "Le tuteur a enregistré son évaluation finale.", "EVALUATION_TUTEUR_" + id);
@@ -138,7 +140,7 @@ public class SupervisionService {
     public void remind(Long id) {
         var c = conventions.findOneById(id).orElse(null);
         if (c == null || c.getStatut() != ConventionStatus.SIGNEE
-                || c.getApplication().getEnrollment().getAnneeUniversitaire().isCloturee()) return;
+                || !referentials.lockAndCheckYearMutable(c.getApplication().getEnrollment().getAnneeUniversitaire())) return;
         var details = dossiers.effective(c);
         var reports = repository.reports(id);
         var due = deadline(c, details, reports);

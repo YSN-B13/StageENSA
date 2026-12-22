@@ -253,7 +253,8 @@ public class DefenseService {
         if (jury.size() != 3 || jury.stream().anyMatch(j -> j.note() == null) || tutor == null) {
             throw conflict("Le procès-verbal exige les trois notes de jury et l’évaluation du tuteur.");
         }
-        var result = DefensePolicy.grade(jury.stream().map(DefenseRepository.Juror::note).toList(), tutor, d.weight(), d.threshold());
+        var thresholds = repo.gradeThresholds(d.convention(), d.threshold());
+        var result = DefensePolicy.grade(jury.stream().map(DefenseRepository.Juror::note).toList(), tutor, d.weight(), thresholds);
         var bytes = pdf.generate(d, stage, repo.room(d.room(), false), jury, result, version, tutor);
         repo.addPv(d.id(), version, user.getCompteId(), clock.now(), result, tutor, bytes);
         audit.record("SOUTENANCE", stage.id(), version == 1 ? "PV_VALIDE" : "PV_REVISE", reason, user.getCompteId());

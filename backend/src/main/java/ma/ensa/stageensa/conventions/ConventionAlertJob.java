@@ -7,6 +7,7 @@ import ma.ensa.stageensa.notifications.NotificationOutboxRepository;
 import ma.ensa.stageensa.notifications.NotificationService;
 import ma.ensa.stageensa.offers.OfferService;
 import ma.ensa.stageensa.parameters.ParametreService;
+import ma.ensa.stageensa.referentials.ReferentialService;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -21,17 +22,19 @@ public class ConventionAlertJob {
     private final NotificationOutboxRepository outbox;
     private final NotificationService notifications;
     private final ParametreService parameters;
+    private final ReferentialService referentials;
     private final ClockProvider clock;
     private final TransactionTemplate transaction;
 
     public ConventionAlertJob(DraftConventionRepository conventions, CoordinateurRepository coordinators,
             NotificationOutboxRepository outbox, NotificationService notifications, ParametreService parameters,
-            ClockProvider clock, PlatformTransactionManager transactions) {
+            ReferentialService referentials, ClockProvider clock, PlatformTransactionManager transactions) {
         this.conventions = conventions;
         this.coordinators = coordinators;
         this.outbox = outbox;
         this.notifications = notifications;
         this.parameters = parameters;
+        this.referentials = referentials;
         this.clock = clock;
         transaction = new TransactionTemplate(transactions);
         transaction.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -59,7 +62,8 @@ public class ConventionAlertJob {
         if (c == null || c.getStatut() == ConventionStatus.SIGNEE || c.getStatut() == ConventionStatus.ANNULEE) return;
         var enrollment = c.getApplication().getEnrollment();
         LocalDate start = c.original().dateDebut();
-        if (enrollment.getAnneeUniversitaire().isCloturee() || start.isBefore(today) || start.isAfter(until)) return;
+        if (start.isBefore(today) || start.isAfter(until)
+                || !referentials.lockAndCheckYearMutable(enrollment.getAnneeUniversitaire())) return;
         for (var coordinator : coordinators.findByFiliereIdAndCompteActifTrue(enrollment.getFiliere().getId())) {
             var account = coordinator.getCompte();
             String key = "CONVENTION_ALERTE_" + id + "_" + start + "_" + account.getId();

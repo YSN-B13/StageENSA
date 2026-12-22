@@ -17,6 +17,7 @@ import ma.ensa.stageensa.defenses.DefenseDtos;
 import ma.ensa.stageensa.defenses.DefenseService;
 import ma.ensa.stageensa.notifications.NotificationService;
 import ma.ensa.stageensa.offers.*;
+import ma.ensa.stageensa.parameters.ParametreService;
 import ma.ensa.stageensa.referentials.*;
 import ma.ensa.stageensa.security.CustomUserDetails;
 import ma.ensa.stageensa.supervision.*;
@@ -66,6 +67,7 @@ class ConventionIntegrationTest {
     @Autowired private PlatformTransactionManager transactions;
     @Autowired private DefenseService defenses;
     @Autowired private DashboardService dashboards;
+    @Autowired private ParametreService parameters;
     private Filiere track;
     private AnneeUniversitaire year;
     private CustomUserDetails coordinator;
@@ -324,6 +326,59 @@ class ConventionIntegrationTest {
         var load = conventions.supervisors(cases.getFirst().id(), coordinator).stream()
                 .filter(t -> t.id().equals(teacherId)).findFirst().orElseThrow();
         assertEquals(8, load.charge());
+    }
+
+    @Test
+    void changesToMentionThresholdsApplyOnlyToNewlyValidatedConventions() {
+        String key = "NOTE_SEUIL_BIEN";
+        var existing = validCase();
+        var original = parameters.gradeThresholds().bien();
+        try {
+            assertThrows(BadRequestException.class, () -> parameters.update(key,
+                    new ParametreService.UpdateParamRequest(new BigDecimal("16")), coordinator.getCompteId()));
+            assertThrows(BadRequestException.class, () -> parameters.update("NOTE_SEUIL_ADMISSION",
+                    new ParametreService.UpdateParamRequest(new BigDecimal("12")), coordinator.getCompteId()));
+            parameters.update(key, new ParametreService.UpdateParamRequest(new BigDecimal("15.50")), coordinator.getCompteId());
+            var recent = validCase();
+            for (var stage : List.of(existing, recent)) {
+                conventions.assign(stage.id(), teacherId, coordinator);
+                conventions.uploadSigned(stage.id(), stage.student(), pdfFixture("file"));
+                conventions.sign(stage.id(), coordinator);
+            }
+            date(END.plusDays(1));
+            var existingResult = supervision.evaluate(existing.id(), company, evaluation(existing));
+            var recentResult = supervision.evaluate(recent.id(), company, evaluation(recent));
+            assertEquals(new BigDecimal("15.00"), existingResult.noteFinale());
+            assertEquals(existingResult.noteFinale(), recentResult.noteFinale());
+            assertEquals("BIEN", existingResult.mention());
+            assertEquals("ASSEZ_BIEN", recentResult.mention());
+        } finally {
+            parameters.update(key, new ParametreService.UpdateParamRequest(original), coordinator.getCompteId());
+        }
+    }
+
+    @Test
+    void archivingPreventsAnAlreadySelectedUnsignedConventionAlert() throws Exception {
+        var c = validCase();
+        date(START.minusDays(7));
+        long before = notifications.unreadCount(coordinator.getCompteId());
+        ArchiveRace.archiveWhileJobRuns(jdbc, year.getId(), alerts::run);
+        alerts.run();
+        assertEquals(before, notifications.unreadCount(coordinator.getCompteId()));
+        assertTrue(conventions.document(c.id(), c.student(), false).content().exists());
+    }
+
+    @Test
+    void archivingPreventsAnAlreadySelectedProgressReminder() throws Exception {
+        var c = pfe();
+        date(START.plusDays(16));
+        long studentBefore = notifications.unreadCount(c.student().getCompteId());
+        long teacherBefore = notifications.unreadCount(teacher.getCompteId());
+        ArchiveRace.archiveWhileJobRuns(jdbc, year.getId(), reminders::run);
+        reminders.run();
+        assertEquals(studentBefore, notifications.unreadCount(c.student().getCompteId()));
+        assertEquals(teacherBefore, notifications.unreadCount(teacher.getCompteId()));
+        assertTrue(supervision.followup(c.id(), c.student()).retard());
     }
 
     @Test
