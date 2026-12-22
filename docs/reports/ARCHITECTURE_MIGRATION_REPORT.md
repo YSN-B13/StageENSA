@@ -26,7 +26,7 @@ Java 25, Maven Wrapper 3.9.11, Spring Boot 3.5.16, Tomcat 10.1.55, MySQL et Conn
 | Navigateurs et parcours | PASS pour le scénario Playwright sous Edge. Les quatre rôles ont atteint leurs tableaux de bord aux trois largeurs attendues. Le scénario a vérifié l’envoi et le téléchargement du CV ainsi que les exports CSV coordinateur. |
 | Mode développement | PASS. Vite et son proxy ont servi la page React et la sonde du JAR. |
 | Contrat HTTP | PASS. Les accès avec session à une route API inexistante et à une méthode non prise en charge ont rendu les erreurs JSON 404 `ROUTE_NOT_FOUND` et 405 `METHOD_NOT_ALLOWED`. |
-| Notification et reprise SMTP | PASS. Un récepteur SMTP local a rejeté la fixture lors du premier envoi et l’a acceptée lors de la reprise. MySQL indique `ENVOYEE`, une tentative échouée et une date d’envoi renseignée. |
+| Notification et reprise SMTP | PASS. Un récepteur SMTP local a rejeté la fixture lors du premier envoi et l’a acceptée lors de la reprise. MySQL indique `ENVOYEE`, une tentative échouée et une date d’envoi renseignée. Le profil Compose `demo` a démarré Mailpit et son interface locale a répondu HTTP 200. |
 | macOS | NON EXÉCUTÉ. |
 
 Le candidat autonome obtient un **GO technique** pour les scénarios vérifiés sous Windows et dans les conteneurs Linux de Docker Desktop. Les 78 PASS et 6 PARTIAL de la recette historique gardent leur statut. F6.3 conserve les règles de conflit de salle et de jury, vérifiées par la suite MySQL. Les preuves qui exigent plusieurs instances et une orchestration des courses restent des contrôles de robustesse avancée. Le verdict de livraison académique reste **NO-GO**.
