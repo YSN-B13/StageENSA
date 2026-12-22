@@ -5,7 +5,7 @@ const { createRequire } = require('node:module')
 
 const env = process.env
 const base = env.STAGEENSA_RECETTE_URL
-assert.match(base ?? '', /^http:\/\/127\.0\.0\.1:\d+\/stageensa\/$/)
+assert.match(base ?? '', /^http:\/\/127\.0\.0\.1:\d+\/(?:stageensa\/)?$/)
 const frontendRequire = createRequire(path.join(__dirname, '../frontend/package.json'))
 const { chromium } = env.PLAYWRIGHT_MODULE
   ? require(env.PLAYWRIGHT_MODULE)

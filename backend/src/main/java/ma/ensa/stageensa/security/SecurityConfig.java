@@ -13,6 +13,7 @@ import ma.ensa.stageensa.common.ClockProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -77,6 +78,7 @@ public class SecurityConfig {
     }
 
     @Bean
+    @Profile("dev")
     public CorsConfigurationSource corsConfigurationSource(
             @Value("${stageensa.cors.allowed-origin:http://localhost:5173}") String allowedOrigin) {
         CorsConfiguration config = new CorsConfiguration();
@@ -134,6 +136,8 @@ public class SecurityConfig {
                         HttpStatus.UNAUTHORIZED, "SESSION_EXPIRED", "Session expirée.", event.getRequest().getRequestURI()))
             )
             .authorizeHttpRequests(auth -> auth
+                .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+                .requestMatchers("/actuator/**").denyAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/health", "/api/v1/auth/csrf", "/api/v1/referentials/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register/student", "/api/v1/auth/register/company").permitAll()
                 .requestMatchers("/api/v1/accounts/**", "/api/v1/audit", "/api/v1/parameters/**").hasRole("COORDINATEUR")

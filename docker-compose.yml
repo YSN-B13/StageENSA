@@ -1,0 +1,78 @@
+services:
+  app:
+    build: .
+    ports:
+      - "${STAGEENSA_BIND_ADDRESS:-127.0.0.1}:${STAGEENSA_HTTP_PORT:-8080}:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      STAGEENSA_DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-stageensa}?sslMode=REQUIRED&connectionTimeZone=UTC
+      STAGEENSA_DB_USER: ${MYSQL_USER:-stageensa}
+      STAGEENSA_DB_PASSWORD: ${MYSQL_PASSWORD:?Renseignez MYSQL_PASSWORD dans .env}
+      STAGEENSA_UPLOAD_DIR: /var/lib/stageensa/documents
+      STAGEENSA_MAIL_ENABLED: ${STAGEENSA_MAIL_ENABLED:-false}
+      STAGEENSA_SMTP_HOST: ${STAGEENSA_SMTP_HOST:-mailpit}
+      STAGEENSA_SMTP_PORT: ${STAGEENSA_SMTP_PORT:-1025}
+      STAGEENSA_SMTP_USERNAME: ${STAGEENSA_SMTP_USERNAME:-}
+      STAGEENSA_SMTP_PASSWORD: ${STAGEENSA_SMTP_PASSWORD:-}
+      STAGEENSA_SMTP_AUTH: ${STAGEENSA_SMTP_AUTH:-false}
+      STAGEENSA_SMTP_STARTTLS: ${STAGEENSA_SMTP_STARTTLS:-false}
+      STAGEENSA_BOOTSTRAP_ENABLED: ${STAGEENSA_BOOTSTRAP_ENABLED:-false}
+      STAGEENSA_BOOTSTRAP_EMAIL: ${STAGEENSA_BOOTSTRAP_EMAIL:-}
+      STAGEENSA_BOOTSTRAP_PASSWORD: ${STAGEENSA_BOOTSTRAP_PASSWORD:-}
+      STAGEENSA_BOOTSTRAP_NOM: ${STAGEENSA_BOOTSTRAP_NOM:-}
+      STAGEENSA_BOOTSTRAP_PRENOM: ${STAGEENSA_BOOTSTRAP_PRENOM:-}
+      STAGEENSA_BOOTSTRAP_FILIERE: ${STAGEENSA_BOOTSTRAP_FILIERE:-}
+    volumes:
+      - stageensa-documents:/var/lib/stageensa/documents
+    networks: [private, edge]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          printf 'GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3
+          read -r protocol status rest <&3
+          test "$$status" = 200
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 45s
+
+  mysql:
+    image: mysql:26.10.0-oraclelinux9
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-stageensa}
+      MYSQL_USER: ${MYSQL_USER:-stageensa}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Renseignez MYSQL_PASSWORD dans .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Renseignez MYSQL_ROOT_PASSWORD dans .env}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 35s
+
+  mailpit:
+    image: axllent/mailpit:v1.27.4
+    profiles: [demo]
+    networks: [private, edge]
+    ports:
+      - "127.0.0.1:${MAILPIT_HTTP_PORT:-8025}:8025"
+
+networks:
+  private:
+    internal: true
+  edge:
+
+volumes:
+  mysql-data:
+  stageensa-documents:

@@ -36,3 +36,6 @@ stageensa-uploads/
 *.log
 Thumbs.db
 .DS_Store
+
+target/
+!.env.example

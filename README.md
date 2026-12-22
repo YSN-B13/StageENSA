@@ -1,84 +1,72 @@
 # StageENSA
 
-Plateforme de gestion des stages et PFE de l’ENSA Khouribga. Le parcours couvre les offres, les candidatures, les conventions, le suivi des stages, les soutenances et les exports.
+StageENSA gère les stages et PFE de l’ENSA Khouribga. L’interface React et l’API `/api/v1` sont servies par le JAR Spring Boot. La recette de migration est suivie dans le [rapport d’architecture](docs/reports/ARCHITECTURE_MIGRATION_REPORT.md). La référence du WAR WildFly est `950339e`.
 
-La version 1.0.0 reste au stade Release Candidate. Le [rapport de préparation à la livraison](docs/reports/FINAL_RELEASE_REPORT.md) indique le binaire vérifié et les critères encore ouverts.
+## 1. Docker Compose
 
-## Prérequis
+Installer Docker avec Compose et le mode conteneurs Linux. Copier `.env.example` vers `.env`, puis définir les deux mots de passe MySQL. Pour provisionner le premier coordinateur, renseigner les champs `STAGEENSA_BOOTSTRAP_*` et activer le bootstrap lors du premier démarrage. Le mot de passe du coordinateur doit compter au moins 12 caractères et au plus 72 octets UTF-8. Désactiver le bootstrap une fois le compte créé.
 
-- Oracle JDK 25.0.5, Apache Ant 1.10.17 via `scripts\antw.cmd` et PowerShell 7 via `pwsh`.
-- WildFly 41.0.1.Final et MySQL Community Server 26.10.0.
-- Node.js 22.23.3 et npm 10.9.9. Le frontend React et TypeScript est servi depuis le WAR, sous `/stageensa/`.
-
-## Préparer le projet
-
-```powershell
-pwsh -NoProfile -File scripts/fetch-dependencies.ps1
-Push-Location frontend
-npm.cmd ci
-npm.cmd run typecheck
-npm.cmd run lint
-npm.cmd test
-npm.cmd run build
-Pop-Location
-scripts\antw.cmd verify
+```sh
+docker compose up --build -d
+docker compose logs -f app
+docker compose down
 ```
 
-Le manifeste Java verrouille les versions et les empreintes. `verify` exécute les tests JUnit isolés et construit `dist/stageensa.war`. Il utilise le résultat du build frontend déjà présent. Les JAR de test et les API fournies par WildFly restent hors du WAR. La cible `verify-deps` vérifie les dépendances locales.
+Ouvrir [StageENSA](http://localhost:8080/). Compose conserve MySQL dans `mysql-data` et les PDF dans `stageensa-documents`. La commande `docker compose down -v` efface ces deux volumes. Utiliser `docker compose down` pour un arrêt normal.
 
-## Préparer MySQL
+Pour la démo, régler `STAGEENSA_MAIL_ENABLED=true` dans `.env`, puis lancer `docker compose --profile demo up --build -d`. Mailpit réceptionne les e-mails de test sur le réseau Compose. Sa boîte est consultable sur [Mailpit](http://localhost:8025/).
 
-1. Sur la base de développement, créer `stageensa_dev` avec `database/init-dev.sql` en utilisant un compte administrateur autorisé. Créer un utilisateur applicatif propre à la base.
-2. Dans le client MySQL, sélectionner explicitement `stageensa_dev` et contrôler `SELECT DATABASE(), VERSION();`. Depuis la racine du projet, appliquer avec `SOURCE` les fichiers `database/schema-v1.sql`, `database/seed-referentials.sql`, puis `database/schema-v2.sql` à `database/schema-v7.sql` dans l’ordre. Sur une base déjà au schéma v6, faire une sauvegarde puis appliquer seulement `schema-v7.sql`. Les migrations SQL s’appliquent une seule fois.
-3. Copier `config/stageensa-local.properties.example` vers un fichier local privé. Choisir explicitement le profil `mysql` et renseigner le JDBC, les identifiants et le chemin privé des CV. Définir `STAGEENSA_CONFIG_FILE` dans l’environnement de WildFly vers ce fichier, avec un chemin absolu à barres obliques.
-4. Pour créer le premier coordinateur, activer temporairement `stageensa.bootstrap.enabled=true` et compléter les champs commentés dans le fichier exemple. Utiliser un mot de passe unique de 12 caractères minimum, limité à 72 octets en UTF-8. Le bootstrap exige une filière active, fonctionne au démarrage et ne recrée aucun coordinateur dès qu’un compte de ce rôle existe. Retirer les propriétés de bootstrap après le premier démarrage réussi.
+## 2. JAR autonome
 
-Hibernate valide le schéma existant. Pour la sonde héritée de la phase 0, le contrôle en lecture seule dans `database/inspect-phase0-probe.sql` permet de confirmer la base et la présence de la table avant de soumettre sa suppression ciblée à autorisation.
+Utiliser Java 25 et MySQL 26.10.0. Créer une base vierge avec `CREATE DATABASE stageensa CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;` et un compte dédié doté des droits sur ce schéma. Flyway applique les huit scripts au démarrage. Hibernate valide ensuite le schéma. Renseigner les variables dans l’environnement du processus ou passer un fichier Spring externe avec `--spring.config.additional-location=file:./config/runtime.properties`.
 
-## Déployer sur WildFly
+| Variable | Valeur attendue |
+|---|---|
+| `STAGEENSA_DB_URL` | URL JDBC. Exemple local `jdbc:mysql://localhost:3306/stageensa?connectionTimeZone=UTC`. En production, configurer TLS avec vérification d’identité selon le serveur MySQL. |
+| `STAGEENSA_DB_USER`, `STAGEENSA_DB_PASSWORD` | Identifiants du compte MySQL dédié. |
+| `STAGEENSA_UPLOAD_DIR` | Répertoire privé persistant accessible en lecture et en écriture à l’utilisateur Java. |
+| `SERVER_PORT`, `SERVER_CONTEXT_PATH` | Port et préfixe URL facultatifs. Par défaut, port 8080 à la racine. |
+| `SPRING_PROFILES_ACTIVE` | `dev` par défaut. Utiliser `prod` derrière HTTPS pour imposer le cookie Secure et désactiver OpenAPI. |
+| `STAGEENSA_SMTP_HOST`, `STAGEENSA_SMTP_PORT` | Serveur SMTP et port. Activer l’envoi avec `STAGEENSA_MAIL_ENABLED=true`. |
+| `STAGEENSA_SMTP_USERNAME`, `STAGEENSA_SMTP_PASSWORD` | Identifiants SMTP si requis. |
+| `STAGEENSA_SMTP_AUTH`, `STAGEENSA_SMTP_STARTTLS` | Activer l’authentification et STARTTLS si le serveur le demande. |
 
-Copier `build.properties.example` vers `build.properties` et renseigner `wildfly.home`. Après le build frontend, exécuter `scripts\antw.cmd deploy` avec l’instance locale configurée. Ouvrir [StageENSA](http://localhost:8080/stageensa/) et vérifier [la sonde de santé](http://localhost:8080/stageensa/api/v1/health). L’application exige MySQL et utilise le gestionnaire de transactions JPA local.
-
-Pour un serveur de développement Vite, utiliser `npm.cmd run dev` depuis `frontend` et ouvrir `http://localhost:5173/stageensa/`. Le proxy transmet les routes API vers WildFly sur `localhost:8080`.
-
-## Vérifier les intégrations
-
-Le lockfile frontend installe Playwright avec `npm.cmd ci`. Lancer `npm.cmd exec playwright install chromium` depuis `frontend` pour installer Chromium, ou renseigner `BROWSER_EXECUTABLE` avec le chemin d’un Chrome local.
-
-Pour la recette CSV, restaurer la base fictive et les documents sur une copie dédiée `stageensa_rc_multifiliere`. Le script `scripts/prepare-stageensa-multitrack-fixture.ps1` prépare la répartition des inscriptions et le deuxième coordinateur. Fournir son empreinte BCrypt via un fichier privé. Après déploiement sur cette copie, `scripts/verify-stageensa-csv.ps1` compare les exports à MySQL au moyen de deux comptes coordinateurs et des trois autres rôles de recette, transmis en `PSCredential`.
-
-Sur une base MySQL StageENSA déjà créée et vide, `scripts/install-stageensa-schema.ps1` applique la chaîne complète. Le fichier d’options MySQL reste local et privé. Le script contrôle le nom et l’état vide du schéma avant la première instruction.
-
-```powershell
-pwsh -File scripts/install-stageensa-schema.ps1 -Mysql 'C:/Program Files/MySQL/MySQL Server 26.10/bin/mysql.exe' -ClientOptions 'C:/chemin/prive/mysql-client.ini' -Database stageensa_dev
+```sh
+java -jar target/stageensa.jar
 ```
 
-Pour une démonstration, utiliser [le scénario de recette](docs/DEMO_SCENARIO.md). Conserver séparément la sauvegarde SQL et le répertoire des documents privés.
+Le JAR inclut les fichiers React. La sonde `GET /actuator/health` communique l’état sans détail interne. Le profil `dev` sert OpenAPI sur `/v3/api-docs` et Swagger UI sur `/swagger-ui.html`.
 
-- **MySQL**. Créer `stageensa_test` sur une instance de test, avec son propre compte. Appliquer le même schéma et les mêmes référentiels à cette base. Renseigner `STAGEENSA_TEST_DB_URL`, `STAGEENSA_TEST_DB_USER` et `STAGEENSA_TEST_DB_PASSWORD`, puis lancer `scripts\antw.cmd test-mysql`. Les rapports sont dans `build/mysql-test-reports/`.
-- **Démonstration**. Sur une base dédiée et un WildFly local, initialiser un coordinateur pour la filière voulue. Lancer `scripts/seed-recruitment-demo.ps1` avec l’URL locale, l’e-mail de ce coordinateur, ses identifiants et le mot de passe fictif en `SecureString`, un identifiant de lot inédit et le chemin d’un PDF fictif. Le script utilise les API pour créer 30 étudiants, 10 entreprises, 25 offres publiées et 60 candidatures.
-- **SMTP**. Pour une recette locale, faire écouter Mailpit sur le port SMTP 1025, définir `STAGEENSA_MAIL_ENABLED=true` dans la configuration de test et utiliser des adresses fictives. Vérifier qu’une validation ou un refus crée une notification interne et un message dans Mailpit. L’outbox préserve la décision si SMTP est indisponible. SMTP peut accepter un envoi avant que le statut soit enregistré en base et entraîner une répétition après redémarrage.
-- **Pipeline local**. `scripts\antw.cmd clean`, `verify-deps`, `compile`, `test`, `war`, `deploy` et `verify` restent disponibles.
-- **Navigateur**. Avec Playwright et Chromium disponibles localement, lancer `node scripts/verify-stageensa-ui.cjs` sur une instance locale de recette. Renseigner `STAGEENSA_RECETTE_URL`, `STAGEENSA_UI_PDF` et les variables `STAGEENSA_UI_<RÔLE>_EMAIL` et `STAGEENSA_UI_<RÔLE>_PASSWORD` pour les quatre rôles dans le processus courant. Le jeu fictif doit inclure un étudiant avec une convention, au moins deux pages d’offres, une offre de première page avec compétences et une année archivée. Le test remplace le CV du compte fictif. `PLAYWRIGHT_MODULE` et `BROWSER_EXECUTABLE` permettent d’utiliser des outils déjà installés. Les captures sont écrites dans `docs/screenshots/phase-06-01/` ou dans le répertoire indiqué par `STAGEENSA_SCREENSHOTS`.
+### Reprise d’une base v7
 
-## Tester une convention
+1. Arrêter les écritures. Sauvegarder MySQL avec `mysqldump --single-transaction --no-tablespaces` via un fichier client privé et copier intégralement le répertoire des documents en conservant les noms. Calculer les empreintes des sauvegardes.
+2. Restaurer la sauvegarde SQL sur la même version MySQL dans une base dédiée, par exemple `stageensa_v7_copy`. Restaurer les fichiers dans un répertoire indépendant et comparer les empreintes. Utiliser les variables du runtime pour désigner cette copie.
+3. Sur le même MySQL, initialiser une base de référence vierge par un démarrage normal du JAR. Renseigner ensuite `STAGEENSA_BASELINE_REFERENCE_URL`, `STAGEENSA_BASELINE_REFERENCE_USER` et `STAGEENSA_BASELINE_REFERENCE_PASSWORD` vers cette référence.
+4. Vérifier les définitions SQL et appliquer le baseline pendant la fenêtre sans écritures. Comparer également les référentiels et les comptes, les notes et les documents attendus avec la sauvegarde.
+5. Redémarrer le JAR sur la copie et valider la recette avant toute bascule. Conserver l’original et sa sauvegarde.
 
-Confirmer une candidature depuis le compte étudiant. Dans **Conventions**, l’entreprise propriétaire crée un tuteur, renseigne le dossier et le soumet. Le coordinateur de la filière valide le dossier, affecte un enseignant actif et enregistre la signature après le dépôt du PDF signé par l’étudiant ou l’entreprise. Utiliser exclusivement un document fictif en recette. La validation et l’enregistrement de la signature exigent une date antérieure au début du stage.
+```sh
+java -jar target/stageensa.jar --check-legacy-v7
+java -jar target/stageensa.jar --baseline-legacy-v7
+java -jar target/stageensa.jar
+```
 
-Le tableau de suivi s’ouvre depuis la convention signée. Les dépôts de rapport suivent les dates du stage. L’étudiant peut lire les commentaires et l’évaluation. L’enseignant affecté et l’entreprise peuvent commenter. L’entreprise consigne l’évaluation du tuteur après la fin du stage. Pour un stage hors PFE, la moyenne du tuteur produit le résultat final selon le seuil applicable à cette convention.
+Le contrôle v7 compare la définition des 35 tables, leurs colonnes, index et contraintes, en ignorant les compteurs d’auto-incrément. Si une définition diffère, déterminer la version et l’écart à partir des scripts `backend/src/main/resources/db/migration`. Corriger la copie avec une migration contrôlée et reprendre le contrôle. Flyway garde le baseline automatique désactivé.
 
-## Organiser une soutenance
+## 3. Développement et tests
 
-Dans **Soutenances**, le coordinateur crée une salle. L’étudiant dépose son rapport final depuis sa convention PFE signée. Depuis ce même dossier, le coordinateur choisit un créneau après la fin du stage et trois jurés, dont l’encadrant. Chaque juré dépose sa note après la soutenance. Lorsque les trois notes et l’évaluation du tuteur sont disponibles, le coordinateur valide le PV. Une correction motivée acceptée produit une version révisée.
+Installer Java 25 et Node 22 avec npm. Le Maven Wrapper télécharge Maven et les dépendances. Le build coordonné exécute `npm ci` puis `npm run build` et produit `target/stageensa.jar`.
 
-La vue d’ensemble du coordinateur filtre les statistiques et les exports par année. Pour habiliter la clôture globale d’une année, renseigner localement `stageensa.archive.coordinator-email` avec l’adresse d’un coordinateur actif. Sans ce paramètre, la clôture est indisponible. Les années clôturées restent consultables dans les statistiques et exports.
+| Commande | Windows (PowerShell) | Linux/macOS |
+|---|---|---|
+| Build et tests isolés | `.\mvnw.cmd clean verify` | `./mvnw clean verify` |
+| Démarrer Spring Boot | `.\mvnw.cmd -Dfrontend.skip=true spring-boot:run` | `./mvnw -Dfrontend.skip=true spring-boot:run` |
+| Démarrer Vite dans un autre terminal | `npm.cmd --prefix frontend ci`, puis `npm.cmd --prefix frontend run dev` | `npm --prefix frontend ci`, puis `npm --prefix frontend run dev` |
+| Tests MySQL | `.\mvnw.cmd -Pmysql-integration verify` | `./mvnw -Pmysql-integration verify` |
+| Tests frontend | `npm.cmd --prefix frontend test` | `npm --prefix frontend test` |
 
-## Références
+Le proxy Vite transmet `/api` au port 8080. Ajuster `STAGEENSA_VITE_BACKEND` et `SERVER_CONTEXT_PATH` si nécessaire. L’option `-Dfrontend.skip=true` sert au développement du backend et à Docker, qui fournit son propre `frontend/dist`.
 
-- [Vision produit](PRODUCT_VISION.md) et [PRD](PRD.md)
-- [Contrats API](docs/design/API_CONTRACT.md) et [ADR architecture](docs/adr/ADR-001-architecture-and-build.md)
-- [Workflow Codex](AGENTS.md), [rapport Phase 2](docs/reports/PHASE_02_REPORT.md) et [rapport Phase 3](docs/reports/PHASE_03_REPORT.md)
-- [Rapport Phase 4](docs/reports/PHASE_04_REPORT.md) et [PDF de convention fictive](docs/screenshots/phase-04/convention-demonstration.pdf)
-- [Rapport Phase 5](docs/reports/PHASE_05_REPORT.md) et [PV de soutenance fictif](docs/screenshots/phase-05/pv-demonstration.pdf)
-- [Rapport Phase 6](docs/reports/PHASE_06_REPORT.md) et [recette finale](docs/reports/FINAL_ACCEPTANCE_REPORT.md)
-- [Rapport Phase 6.1 et preuves RC1](docs/reports/PHASE_06_01_REPORT.md)
+Pour les tests MySQL, fournir une base vierge dédiée nommée `stageensa_test` et renseigner `STAGEENSA_TEST_DB_URL`, `STAGEENSA_TEST_DB_USER` et `STAGEENSA_TEST_DB_PASSWORD`. Flyway crée son schéma. Sur l’instance isolée, le compte de test doit pouvoir lire `performance_schema.data_lock_waits` et `performance_schema.threads` pour observer les verrous. Les rapports Java se trouvent dans `target/surefire-reports` et `target/failsafe-reports`.
+
+Le scénario navigateur `node scripts/verify-stageensa-ui.cjs` utilise quatre comptes fictifs, un PDF de test et la variable `STAGEENSA_RECETTE_URL`. Voir les variables attendues dans le script et les données de recette dans le [scénario de démonstration](docs/DEMO_SCENARIO.md).

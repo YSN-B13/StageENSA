@@ -1,5 +1,11 @@
 # Historique des versions
 
+## Migration autonome
+
+- Build Maven Wrapper et JAR Spring Boot avec Tomcat et frontend React embarqués.
+- Installation MySQL par Flyway et adoption explicite d’une copie de schéma v7 vérifiée.
+- Configuration externe, Docker Compose, sonde Actuator et OpenAPI en développement.
+
 ## 1.0.0 — Release Candidate en vérification
 
 - Les jobs d’expiration et de rappel respectent le verrou transactionnel de l’archivage.

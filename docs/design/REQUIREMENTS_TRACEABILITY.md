@@ -1,5 +1,7 @@
 # Traçabilité des exigences — StageENSA
 
+Le [rapport de migration](../reports/ARCHITECTURE_MIGRATION_REPORT.md) indique les vérifications rejouées sur le runtime autonome. La matrice historique v7 compte 78 PASS et 6 PARTIAL.
+
 > **Sources** — `Projet_JEE_StageENSA.pdf` (pp. 4–8), `PRD.md` (§3–4) et décisions approuvées.
 
 ## Résultats de vérification Phases 6 et 6.1

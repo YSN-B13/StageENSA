@@ -24,30 +24,21 @@ Le projet couvre les sept modules : comptes et sécurité ; offres ; candidature
 | Élément | Consigne |
 |---|---|
 | Java | Oracle JDK `25.0.5` (`javac 25.0.5`) validé. |
-| Build backend | Apache Ant `1.10.17` (pool Eclipse `.p2`, exécuté via `scripts/antw.cmd`). Aucun Maven ni Gradle. |
+| Build backend | Maven Wrapper 3.9.11, Spring Boot Maven Plugin, Surefire et Failsafe. |
 | IDE | Eclipse Enterprise Java and Web Developers 2026-09 (4.41.0), build 20260903-0720. Le build doit aussi fonctionner hors IDE. |
-| Serveur | WildFly `41.0.1.Final` validé avec WAR Spring Boot (`jboss-deployment-structure.xml` + `spring.jta.enabled=false`). |
+| Serveur | Tomcat embarqué. Voir ADR-002 et la référence historique WildFly 950339e. |
 | Backend | Spring Boot `3.5.16`, Spring MVC, Security `6.5.11`, Data JPA `3.5.13`, Hibernate `6.6.53.Final`, Bean Validation `8.0.3.Final`. |
 | Frontend | React + TypeScript, Node `v22.23.3`, `npm.cmd` `10.9.9` avec lockfile ; choix proposé parmi les options du PDF. |
-| Données | MySQL Community Server `26.10.0` + `mysql-connector-j:26.10.0` validés sur `stageensa_dev`. |
-| Documents / mails | OpenPDF, Spring Mail/Jakarta Mail ; sélectionner les versions et fournisseurs après vérification. |
+| Données | MySQL Community Server 26.10.0, Connector/J 26.10.0 et Flyway. |
+| Documents / mails | Apache PDFBox et Spring Mail. |
 | Tests | JUnit 5, Mockito si nécessaire, tests d'intégration MySQL et tests navigateur. |
 
-Le PDF demande Spring Boot et Angular ou React. La compatibilité combinée Java 25 + Ant 1.9 + Spring Boot + WildFly n'est pas acquise. La phase 0 doit produire des preuves de compilation, de déploiement, de connexion MySQL, de transaction JPA, de sécurité et de planification. Vérifier les conflits Servlet, CDI, JPA, validation, JSON et logging.
+Le PDF demande Spring Boot et Angular ou React et prévoit Maven ou Gradle. L’ADR-002 consigne le choix Maven et Tomcat embarqué. Les preuves Ant et WildFly restent consultables depuis le commit 950339e.
 
-Si un blocage est démontré, documente les alternatives : Spring Boot autonome avec Ant et JAR locaux, ou Jakarta EE native sur WildFly sous réserve d'accord du professeur. Ne change jamais silencieusement le JDK, le serveur, le framework, le frontend ou l'outil de build. Gradle n'est pas autorisé sans accord préalable. Ne mélange pas deux architectures pour masquer une incompatibilité.
+### Dépendances Java
 
-### Dépendances Java locales
-
-- Interdiction d'installer ou d'exécuter Maven (`mvn`, `mvnw`), ou d'introduire un build Maven. Le téléchargement HTTP de JAR et la lecture des POM/BOM publiés sur Maven Central sont autorisés.
-- Pour chaque bibliothèque, vérifie l'utilité, la disponibilité d'un JAR, sa licence, sa compatibilité Java 25 et ses dépendances transitives. Les starters Spring ne sont pas des distributions autonomes.
-- Utilise les archives officielles ou `https://repo.maven.apache.org/maven2/`. N'utilise pas de site de téléchargement de JAR non fiable.
-- Aligne les versions sur le BOM Spring Boot retenu ; examine scopes, exclusions et dépendances transitives. Pas de versions flottantes ni de mélange arbitraire de versions.
-- Maintiens `dependencies.lock.tsv` : groupe, artefact, version, scope, URL exacte, SHA-256, licence et justification. Distingue checksum publié et checksum calculé ; un hash calculé seul ne prouve pas la provenance.
-- Prépare `scripts/fetch-dependencies.ps1` pour reconstruire `lib/compile`, `lib/runtime`, `lib/provided`, `lib/test` à partir du manifeste ; contrôle les hashes, arrête en cas d'écart. Pas de téléchargement implicite lors de `ant war`.
-- Évite les doublons avec les modules WildFly, notamment les API Jakarta fournies et les fournisseurs JPA/validation/logging. Ne mets jamais les JAR de test ou les API `provided` dans `WEB-INF/lib`.
-- N'ajoute aucune bibliothèque sans nécessité démontrée. BCrypt via Spring Security ; CSV possible avec le JDK ; planification via Spring Scheduler. Le PRD §8 fournit l'inventaire initial, pas un lockfile testé.
-- Ne versionne pas les JAR binaires par défaut ; documente les conditions de redistribution si le binôme décide autrement.
+- Utilise le Maven Wrapper, Maven Central et les versions du BOM Spring Boot. Justifie les écarts et vérifie le graphe avec `dependency:tree`.
+- Vérifie les licences, versions, scopes et le contenu du JAR. Garde les dépendances de test hors du runtime et conserve les correctifs de sécurité documentés.
 
 ## 3. Organisation et conventions du dépôt
 
@@ -59,15 +50,13 @@ StageENSA/
   PRODUCT_VISION.md
   PRD.md
   README.md
-  build.xml
-  build.properties.example
-  dependencies.lock.tsv
+  pom.xml
+  mvnw
+  .mvn/wrapper/
   backend/src/main/java/
   backend/src/main/resources/
-  backend/src/main/webapp/
   backend/src/test/java/
   frontend/
-  lib/
   database/
   scripts/
   docs/
@@ -136,22 +125,9 @@ L'autorisation porte sur une phase ou une tâche précise. Si aucune phase n'est
 
 ## 7. Commandes et stratégie de vérification
 
-Au démarrage de la phase 0, relever les versions réellement utilisées (Windows) :
+Relever Java, Maven, MySQL et Node. Exécuter `SELECT VERSION(), @@version_comment;` sur une base dédiée. Vérifier le JAR, les ports, les droits et la configuration effective. Garder les secrets hors du rapport.
 
-```powershell
-java -version
-javac -version
-ant -version
-where.exe java
-where.exe ant
-mysql --version
-node -v
-npm -v
-```
-
-Dans un client MySQL autorisé, exécuter `SELECT VERSION(), @@version_comment;`. Vérifier le JDK utilisé par `bin/standalone.bat` dans WildFly, les logs, les ports, les droits et le déploiement du WAR minimal. Ne demande pas de mot de passe en clair dans le rapport. Si un exécutable est absent ou inaccessible, note le résultat et propose une action.
-
-Cibles Ant **à implémenter puis vérifier**, conformément au PRD : `clean`, `verify-deps`, `compile`, `test`, `war`, `deploy` (local explicite), `verify`. Vérifier leur existence avant utilisation. `ant verify` devra réunir les contrôles non destructifs retenus ; aucun déploiement ou téléchargement implicite. Le frontend devra disposer de scripts npm documentés de contrôle, test et build ; ne prétends pas qu'ils existent avant inspection de `package.json`.
+Lancer le Maven Wrapper avec `clean verify`. Le profil `mysql-integration` ajoute les tests Failsafe sur `stageensa_test`. Le build Maven coordonne npm et la compilation Vite. Exécuter aussi les scripts frontend et les parcours navigateur concernés.
 
 Pour chaque changement, exécute selon le périmètre :
 
@@ -159,7 +135,7 @@ Pour chaque changement, exécute selon le périmètre :
 - Tests d'intégration sur MySQL réel et serveur effectif, avec transactions distinctes pour concurrence, capacité, confirmation et chevauchements.
 - Tests API : accès anonyme, rôle interdit, identifiant tiers, validation, conflit et succès.
 - Tests navigateur des parcours concernés ; tests de PDF, CSV, notifications et jobs lorsque requis.
-- Build Ant et frontend ; inspection du WAR et vérification de régression pertinente.
+- Build Maven et frontend ; inspection du JAR et vérification de régression pertinente.
 
 Une simulation, une inspection statique ou un test mocké n'est pas une preuve de déploiement ou d'intégration. N'annonce jamais « tests OK » sans commande réellement exécutée et résultat. N'efface pas un test pour faire passer la suite ; ne masque pas les exceptions ou échecs. Distingue PASS, FAIL, BLOQUÉ et NON EXÉCUTÉ.
 

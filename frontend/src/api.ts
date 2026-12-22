@@ -25,7 +25,7 @@ export type Account = {
 }
 export type Audit = { id: number; entiteType: string; entiteId: number; decision: string; motif: string; createdAt: string; auteurCompteId: number }
 
-export const apiUrl = (path: string) => `${import.meta.env?.BASE_URL ?? '/stageensa/'}api/v1${path}`
+export const apiUrl = (path: string) => `./api/v1${path}`
 export class ApiError extends Error {
   readonly status: number
   constructor(status: number, message: string) {

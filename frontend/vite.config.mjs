@@ -1,10 +1,13 @@
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  base: '/stageensa/',
+  base: './',
   server: {
     proxy: {
-      '/stageensa/api': { target: 'http://localhost:8080', changeOrigin: false },
+      '/api': {
+        target: process.env.STAGEENSA_VITE_BACKEND ?? 'http://localhost:8080',
+        rewrite: path => `${process.env.SERVER_CONTEXT_PATH ?? ''}${path}`,
+      },
     },
   },
 })
