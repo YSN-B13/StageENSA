@@ -2,7 +2,7 @@
 
 ## Candidat autonome
 
-La recette du runtime Maven et Tomcat est consignée dans le [rapport de migration](ARCHITECTURE_MIGRATION_REPORT.md). Les résultats historiques ci-dessous concernent la référence WildFly.
+Le JAR Maven et Tomcat a démarré sur une installation MySQL vierge et sur une copie v7. Sur Windows, la recette a réussi 27 tests Java isolés, 31 tests MySQL, trois tests Vitest et les parcours Playwright des quatre rôles. Elle a aussi vérifié les versions historiques des PV, le téléchargement privé, l’export CSV et la reprise SMTP. Docker Compose a démarré en conteneurs Linux, avec persistance des deux volumes après recréation. La [recette de migration](ARCHITECTURE_MIGRATION_REPORT.md) détaille les plateformes et limites. Les résultats ci-dessous documentent la référence WildFly.
 
 **Clôture v7 · NO-GO.** La référence RC est sauvegardée dans `ab58ef4`. Le candidat v7 a réussi 27 tests Java isolés, 31 MySQL, trois frontend et le rejeu Playwright sur les quatre rôles. F7.4 a réussi les comparaisons HTTP/SQL sur deux filières. Le total atteint 78 PASS et 6 PARTIAL. Voir les preuves de migration et de régression dans le [rapport de préparation à la livraison](FINAL_RELEASE_REPORT.md).
 

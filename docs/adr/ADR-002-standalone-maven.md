@@ -9,7 +9,7 @@
 
 Le WAR WildFly reste une option de retour arrière reproductible depuis la référence Git. Un JAR construit avec Ant impliquerait de maintenir l’assemblage habituel à la main. Une montée à Spring Boot 4 étendrait le périmètre de validation.
 
-Le build coordonné exige Node et un premier accès à Maven Central et au registre npm. Le JAR livré exige seulement Java, la configuration et les services utilisés. Les couches du conteneur sont reconstruites à partir de tags versionnés.
+Le build coordonné exige Node et un premier accès à Maven Central et au registre npm. Le JAR livré exige seulement Java, la configuration et les services utilisés. Docker installe le frontend dans une image Node versionnée puis assemble le JAR dans l’image Maven officielle verrouillée au digest. L’image d’exécution contient uniquement le JRE, le JAR et le répertoire privé.
 
 ## Retour arrière
 

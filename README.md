@@ -39,7 +39,7 @@ Le JAR inclut les fichiers React. La sonde `GET /actuator/health` communique l�
 
 ### Reprise d’une base v7
 
-1. Arrêter les écritures. Sauvegarder MySQL avec `mysqldump --single-transaction --no-tablespaces` via un fichier client privé et copier intégralement le répertoire des documents en conservant les noms. Calculer les empreintes des sauvegardes.
+1. Arrêter les écritures. Pour un transfert logique entre instances sans reprise de réplication, sauvegarder MySQL avec `mysqldump --single-transaction --no-tablespaces --set-gtid-purged=OFF` via un fichier client privé. Copier intégralement le répertoire des documents en conservant les noms et calculer les empreintes des sauvegardes.
 2. Restaurer la sauvegarde SQL sur la même version MySQL dans une base dédiée, par exemple `stageensa_v7_copy`. Restaurer les fichiers dans un répertoire indépendant et comparer les empreintes. Utiliser les variables du runtime pour désigner cette copie.
 3. Sur le même MySQL, initialiser une base de référence vierge par un démarrage normal du JAR. Renseigner ensuite `STAGEENSA_BASELINE_REFERENCE_URL`, `STAGEENSA_BASELINE_REFERENCE_USER` et `STAGEENSA_BASELINE_REFERENCE_PASSWORD` vers cette référence.
 4. Vérifier les définitions SQL et appliquer le baseline pendant la fenêtre sans écritures. Comparer également les référentiels et les comptes, les notes et les documents attendus avec la sauvegarde.
