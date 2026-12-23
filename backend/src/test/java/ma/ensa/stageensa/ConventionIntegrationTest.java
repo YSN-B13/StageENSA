@@ -119,16 +119,18 @@ class ConventionIntegrationTest {
         var date = Instant.parse("2027-07-10T10:00:00Z");
         var members = List.of(teacherId, other.id(), third.id());
         var firstSlot = new DefenseDtos.Schedule(first.id(), room, date, members);
-        var secondSlot = new DefenseDtos.Schedule(second.id(), room, date.plusSeconds(60), members);
+        var secondSlot = new DefenseDtos.Schedule(second.id(), room(), date.plusSeconds(60), members);
         assertThrows(ConflictException.class, () -> defenses.schedule(firstSlot, coordinator));
         defenses.upload(first.id(), first.student(), pdfFixture("file"));
         defenses.upload(second.id(), second.student(), pdfFixture("file"));
         assertThrows(BadRequestException.class, () -> defenses.schedule(new DefenseDtos.Schedule(
                 first.id(), room, date, List.of(teacherId, teacherId, third.id())), coordinator));
+        var beforeSchedule = notificationCheckpoint();
         assertOneConflict(() -> defenses.schedule(firstSlot, coordinator), () -> defenses.schedule(secondSlot, coordinator));
         boolean firstWon = defenses.report(first.id(), first.student()).soutenanceId() != null;
         var winner = firstWon ? first : second;
         var remaining = firstWon ? second : first;
+        assertRecipients("SOUTENANCE_PLANIFIEE", beforeSchedule, winner.student(), teacher, other.user(), third.user());
         var winnerView = defenses.detail(defenses.report(winner.id(), winner.student()).soutenanceId(), coordinator);
         defenses.schedule(new DefenseDtos.Schedule(remaining.id(), room, winnerView.dateHeureFin(), members), coordinator);
         assertEquals(2,dashboards.teacher(teacher).etudiantsEncadres());
@@ -200,6 +202,31 @@ class ConventionIntegrationTest {
         assertEquals(2, dashboards.coordinator(coordinator, year.getId()).places());
         assertThrows(ConflictException.class, () -> defenses.requestCorrection(winnerView.id(), third.user(),
                 new DefenseDtos.CorrectionInput(null, new BigDecimal("17"), "Année close")));
+    }
+
+    @Test
+    void simultaneousReservationsWithDistinctJuriesCannotShareARoom() throws Exception {
+        var first = pfe();
+        var otherSupervisor = juror();
+        var second = pfe(otherSupervisor.id());
+        defenses.upload(first.id(), first.student(), pdfFixture("file"));
+        defenses.upload(second.id(), second.student(), pdfFixture("file"));
+        var sharedRoom = room();
+        var time = Instant.parse("2027-07-10T10:00:00Z");
+        var firstSlot = new DefenseDtos.Schedule(first.id(), sharedRoom, time,
+                List.of(teacherId, juror().id(), juror().id()));
+        var secondSlot = new DefenseDtos.Schedule(second.id(), sharedRoom, time,
+                List.of(otherSupervisor.id(), juror().id(), juror().id()));
+        assertOneConflict(() -> defenses.schedule(firstSlot, coordinator),
+                () -> defenses.schedule(secondSlot, coordinator));
+        assertEquals(1, jdbc.queryForObject("select count(*) from soutenance where salle_id = ?",
+                Integer.class, sharedRoom));
+    }
+
+    private Long room() {
+        var code = "S-" + token();
+        return defenses.saveRoom(null, new DefenseDtos.RoomInput(code, "Bâtiment A", 20, true), coordinator)
+                .stream().filter(r -> r.code().equals(code)).findFirst().orElseThrow().id();
     }
 
     @Test
@@ -329,6 +356,38 @@ class ConventionIntegrationTest {
     }
 
     @Test
+    void academicNumericParametersArePersistedAndEditableByTheCoordinator() {
+        var values = Map.ofEntries(
+                Map.entry("DUREE_STAGE_INITIATION_MIN", "2"), Map.entry("DUREE_STAGE_INITIATION_MAX", "2"),
+                Map.entry("DUREE_STAGE_ETE_MIN", "3"), Map.entry("DUREE_STAGE_ETE_MAX", "3"),
+                Map.entry("DUREE_PFE_MIN", "5"), Map.entry("DUREE_PFE_MAX", "5"),
+                Map.entry("CANDIDATURES_ACTIVES_MAX", "6"), Map.entry("CONFIRMATION_DELAI_JOURS", "6"),
+                Map.entry("ENCADREMENT_MAX_PAR_ENSEIGNANT", "9"), Map.entry("CONVENTION_ALERTE_JOURS", "6"),
+                Map.entry("RAPPORT_AVANCEMENT_FREQUENCE_JOURS", "14"),
+                Map.entry("RAPPORT_AVANCEMENT_DEPOT_APRES_FIN_JOURS", "14"),
+                Map.entry("RAPPORT_FINAL_TAILLE_MAX_MO", "19"), Map.entry("SOUTENANCE_DUREE_MINUTES", "44"),
+                Map.entry("NOTE_POIDS_JURY", "0.55"));
+        new TransactionTemplate(transactions).executeWithoutResult(transaction -> {
+            for (var entry : values.entrySet()) {
+                var value = new BigDecimal(entry.getValue());
+                parameters.update(entry.getKey(), new ParametreService.UpdateParamRequest(value),
+                        coordinator.getCompteId());
+                transaction.flush();
+                assertParameter(entry.getKey(), value);
+            }
+            assertParameter("NOTE_POIDS_TUTEUR", new BigDecimal("0.45"));
+            transaction.setRollbackOnly();
+        });
+    }
+
+    private void assertParameter(String key, BigDecimal value) {
+        var stored = jdbc.queryForObject("select valeur_numerique from parametre_config where cle = ?",
+                BigDecimal.class, key);
+        assertNotNull(stored, key);
+        assertEquals(0, value.compareTo(stored), key);
+    }
+
+    @Test
     void changesToMentionThresholdsApplyOnlyToNewlyValidatedConventions() {
         String key = "NOTE_SEUIL_BIEN";
         var existing = validCase();
@@ -388,14 +447,18 @@ class ConventionIntegrationTest {
         long before = notifications.unreadCount(coordinator.getCompteId());
         parallel(() -> {alerts.run(); return true;}, () -> {alerts.run(); return true;});
         assertEquals(before + 1, notifications.unreadCount(coordinator.getCompteId()));
+        assertOutboxRecipients("CONVENTION_ALERTE_" + c.id() + "_", 0, coordinator);
         conventions.assign(c.id(), teacherId, coordinator);
         conventions.uploadSigned(c.id(), c.student(), pdfFixture("file"));
         conventions.sign(c.id(), coordinator);
         long studentBefore = notifications.unreadCount(c.student().getCompteId());
+        long teacherBefore = notifications.unreadCount(teacher.getCompteId());
         date(START.plusDays(16));
         assertTrue(supervision.followup(c.id(), c.student()).retard());
         parallel(() -> {reminders.run(); return true;}, () -> {reminders.run(); return true;});
         assertEquals(studentBefore + 1, notifications.unreadCount(c.student().getCompteId()));
+        assertEquals(teacherBefore + 1, notifications.unreadCount(teacher.getCompteId()));
+        assertOutboxRecipients("RAPPORT_RETARD_" + c.id() + "_", 0, c.student(), teacher);
         date(START);
         assertThrows(ConflictException.class, () -> conventions.uploadSigned(c.id(), c.student(), pdfFixture("file")));
     }
@@ -408,7 +471,9 @@ class ConventionIntegrationTest {
 
     private Case validCase() {
         var row = submitted();
+        var beforeApproval = notificationCheckpoint();
         conventions.approve(row.id(), coordinator);
+        assertRecipients("CONVENTION_VALIDEE", beforeApproval, row.student(), company);
         return row;
     }
 
@@ -429,12 +494,16 @@ class ConventionIntegrationTest {
     }
 
     private Case pfe() {
+        return pfe(teacherId);
+    }
+
+    private Case pfe(Long supervisorId) {
         var row = draft(InternshipType.PFE,4);
         conventions.update(row.id(),company,new ConventionDtos.Edit(tutor,
                 new ConventionDtos.Details("Projet final","Missions du PFE",START,START.plusMonths(4),false,null)));
         conventions.submit(row.id(),company);
         conventions.approve(row.id(),coordinator);
-        conventions.assign(row.id(),teacherId,coordinator);
+        conventions.assign(row.id(),supervisorId,coordinator);
         conventions.uploadSigned(row.id(),row.student(),pdfFixture("file"));
         conventions.sign(row.id(),coordinator);
         return row;
@@ -456,14 +525,45 @@ class ConventionIntegrationTest {
                 months, START, START.plusMonths(months), START.minusDays(10), "Technopole", "Khouribga", 1,
                 year.getId(), Set.of(track.getId()), Set.of()));
         offers.submit(offer.id(), company);
+        var beforeValidation = notificationCheckpoint();
         offers.decide(offer.id(), coordinator, null);
+        assertRecipients("OFFRE_VALIDEE", beforeValidation, company);
         var c = applications.submit(student, new ApplicationDtos.Submission(offer.id(), null),
                 pdfFixture("cv"), pdfFixture("lettreMotivation"));
         applications.review(c.id(), company);
+        var beforeInterview = notificationCheckpoint();
         applications.interview(c.id(), company, new ApplicationDtos.InterviewRequest(NOW.plusSeconds(3600),
                 InterviewMode.PRESENTIEL, "Khouribga"));
+        assertRecipients("ENTRETIEN_PLANIFIE", beforeInterview, student);
+        var beforeAcceptance = notificationCheckpoint();
         applications.accept(c.id(), company);
+        assertRecipients("CANDIDATURE_ACCEPTEE", beforeAcceptance, student);
         return new Case(applications.confirm(c.id(), student).conventionId(), student);
+    }
+
+    private record NotificationCheckpoint(long internalId, long outboxId) {}
+
+    private NotificationCheckpoint notificationCheckpoint() {
+        return new NotificationCheckpoint(
+                jdbc.queryForObject("select coalesce(max(id), 0) from notification", Long.class),
+                jdbc.queryForObject("select coalesce(max(id), 0) from notification_outbox", Long.class));
+    }
+
+    private void assertRecipients(String event, NotificationCheckpoint before, CustomUserDetails... expected) {
+        var accounts = Arrays.stream(expected).map(CustomUserDetails::getCompteId).sorted().toList();
+        assertEquals(accounts, jdbc.queryForList("""
+                select destinataire_compte_id from notification
+                where id > ? and type_evenement = ? order by destinataire_compte_id
+                """, Long.class, before.internalId(), event), event + " dans l’application");
+        assertOutboxRecipients(event + "_", before.outboxId(), expected);
+    }
+
+    private void assertOutboxRecipients(String prefix, long afterId, CustomUserDetails... expected) {
+        var emails = Arrays.stream(expected).map(CustomUserDetails::getUsername).sorted().toList();
+        assertEquals(emails, jdbc.queryForList("""
+                select destinataire_email from notification_outbox
+                where id > ? and left(dedup_key, ?) = ? order by destinataire_email
+                """, String.class, afterId, prefix.length(), prefix), prefix + " dans l’outbox");
     }
 
     private byte[] pdf(Case c, CustomUserDetails user, boolean signed) throws Exception {

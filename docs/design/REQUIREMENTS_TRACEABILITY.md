@@ -1,12 +1,12 @@
 # Traçabilité des exigences — StageENSA
 
-Le [rapport de migration](../reports/ARCHITECTURE_MIGRATION_REPORT.md) indique les vérifications rejouées sur le runtime autonome. La matrice historique v7 compte 78 PASS et 6 PARTIAL.
+Le [rapport de recette finale](../reports/FINAL_ACCEPTANCE_REPORT.md) consigne les preuves des **84 exigences fonctionnelles et règles de gestion PASS** sur le candidat autonome. Le [rapport de migration](../reports/ARCHITECTURE_MIGRATION_REPORT.md) conserve le point de départ de 78 PASS et 6 PARTIAL.
 
 > **Sources** — `Projet_JEE_StageENSA.pdf` (pp. 4–8), `PRD.md` (§3–4) et décisions approuvées.
 
 ## Résultats de vérification Phases 6 et 6.1
 
-Le candidat v7 vérifie les courses MySQL entre archivage et expiration ou rappels. La matrice exhaustive des mutations HTTP reste ouverte pour RG48. Les seuils de mention RG46 sont configurables et figés à la validation de la convention. Les contrôles de tous les paramètres restent à compléter. [Rapport de préparation à la livraison](../reports/FINAL_RELEASE_REPORT.md)
+Le candidat v7 vérifie les courses MySQL entre archivage et expiration ou rappels. Les seuils de mention RG46 sont configurables et figés à la validation de la convention. Le rapport v7 conserve les résultats historiques et les contrôles de robustesse complémentaires. [Rapport de préparation à la livraison](../reports/FINAL_RELEASE_REPORT.md)
 
 La mission de livraison a ajouté la régression RG13/RG48 dans `RecruitmentIntegrationTest.scheduledClosureReconcilesCapacityAndPreservesArchivedOffers`. Elle a réussi en Java isolé et sur MySQL 26.10.0. La concurrence de deux jobs sur la même offre est vérifiée pour RG13. Voir le [rapport de préparation à la livraison](../reports/FINAL_RELEASE_REPORT.md).
 
@@ -46,10 +46,10 @@ Les preuves proviennent des suites Ant et MySQL, de la recette HTTP et des parco
 | F5.4 | PASS | Conventions · note et unicité |
 | F6.1 | PASS | Phase 6.1 · dépôt HTTP au seuil exact, refus au-delà et contrôle du téléchargement. |
 | F6.2 | PASS | Conventions · composition du jury |
-| F6.3 | PARTIAL | Conventions · planification. Vérification concurrente répartie sur deux serveurs à compléter. |
+| F6.3 | PASS | MySQL · `pfeReportSchedulingNotesAndVersionedCorrection` oppose le même jury dans deux salles. `simultaneousReservationsWithDistinctJuriesCannotShareARoom` oppose deux jurys distincts dans la même salle. Une seule réservation réussit dans chaque course. |
 | F6.4 | PASS | Recette WildFly · notifications internes et 12 envois SMTP pour la planification et les deux PV. |
 | F6.5 | PASS | Conventions · notes et deux versions du PV |
-| F7.1 | PARTIAL | Comptes et Conventions · transactions, destinataires et déduplication. |
+| F7.1 | PASS | Conventions · les événements cités dans le sujet sont vérifiés dans l’application et l’outbox pour leurs destinataires. La recette autonome prouve la reprise par SMTP local. |
 | F7.2 | PASS | Playwright · tableau étudiant en trois formats, candidatures et conventions comparées à l’API et section échéances affichée. |
 | F7.3 | PASS | Conventions · taux et filière |
 | F7.4 | PASS | Les trois CSV comparés ligne par ligne avec un SQL indépendant par HTTP. Deux filières, cinq années, archives, en-têtes, cas vides, caractères spéciaux, neutralisation de formule et neuf refus hors rôle. [Script](../../scripts/verify-stageensa-csv.ps1) |
@@ -62,7 +62,7 @@ Les preuves proviennent des suites Ant et MySQL, de la recette HTTP et des parco
 | RG3 | PASS | OfferService | Entreprise en attente et validation — Recrutement, Comptes |
 | RG4 | PASS | AccountService | Numéro unique, année et filière — Comptes |
 | RG5 | PASS | AccountService / SecurityConfig | Révision MySQL, quatre sessions et vérification HTTP sur deux instances WildFly. |
-| RG6 | PARTIAL | ConventionAccess / services métier | Tests d’accès croisés sur profils, rapports, jury et tableaux de bord. Matrice HTTP exhaustive ouverte. |
+| RG6 | PASS | ConventionAccess / services métier | Accès croisés par rôle, propriétaire, jury, encadrement et filière. `validationCatalogAndPublishedFieldsFollowScope`, `lifecycleDocumentsInterviewsReasonsAndArchive`, test PFE et comparaison CSV multi-filières. |
 | RG7 | PASS | OfferService | Propriété, filières ciblées et accès du coordinateur — Recrutement |
 | RG8 | PASS | OfferPolicy / ParametreService / offre | Bornes configurables dans les intervalles normatifs, conservation des offres publiées et mise à jour concurrente vérifiée sur MySQL. |
 | RG9 | PASS | OfferService | Brouillon, validation, visibilité et modification publiée — Recrutement |
@@ -100,11 +100,11 @@ Les preuves proviennent des suites Ant et MySQL, de la recette HTTP et des parco
 | RG41 | PASS | DefensePolicyTest / DefenseService | Calcul exact, bornes des notes et pondérations |
 | RG42 | PASS | DefensePolicyTest / EvaluationPolicy | Moyenne, admission et mentions |
 | RG43 | PASS | DefenseService | Validation concurrente du PV initial, note verrouillée, approbation et anciennes versions conservées — Conventions |
-| RG44 | PARTIAL | NotificationService / OutboxMailDispatcherJob | Notifications métier et rejeu testés. Douze envois observés en recette PFE. La couverture de tous les événements reste à vérifier. |
+| RG44 | PASS | NotificationService / OutboxMailDispatcherJob | Destinataires et deux canaux vérifiés pour offre, entretien, acceptation, convention, alertes et soutenance. La recette PFE observe douze envois, la recette autonome vérifie le renvoi après refus SMTP. |
 | RG45 | PASS | AuditService | Validations, refus, corrections et rollback — Comptes, Conventions |
-| RG46 | PARTIAL | ParametreService | Pondérations et bornes RG8 validées. Revue exhaustive des autres valeurs numériques à compléter. |
+| RG46 | PASS | ParametreService | `academicNumericParametersArePersistedAndEditableByTheCoordinator` vérifie sur MySQL durées, plafonds, délais, rapport final, créneau et poids complémentaires. Les tests RG8 et RG42 vérifient l’effet des bornes et seuils sur les nouveaux dossiers. |
 | RG47 | PASS | DashboardService | Recette Phase 6.1, même étudiant avec PFE et stage d’été signés. API et MySQL concordent sur 5 étudiants distincts pour 6 conventions et 41 inscrits. |
-| RG48 | PARTIAL | ReferentialService / DefenseService / DashboardService | Course entre clôture et demande de correction vérifiée sur MySQL. Matrice de toutes les écritures archivées à compléter. |
+| RG48 | PASS | ReferentialService / DefenseService / DashboardService | Lecture et exports archivés, refus de mutation et courses MySQL de clôture avec correction, expiration, alerte de signature et rappel de rapport. |
 
 ## 1. Couverture des 7 modules et 36 fonctionnalités (F1.1–F7.5)
 
