@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, apiUrl } from './api'
 import type { Profile } from './api'
-import { Feedback, Field, useAction, useData } from './ui'
+import { EmptyState, Feedback, Field, Loading, useAction, useData } from './ui'
 
 type Room = { id: number; code: string; batiment: string; capacite: number; disponible: boolean }
 type Teacher = { id: number; nom: string }
@@ -13,7 +13,7 @@ type Correction = { id: number; enseignantId: number; version: number; notePrece
   motif: string; statut: string; motifDecision: string | null }
 type Defense = { id: number; conventionId: number; etudiant: string; salle: Room; dateHeureDebut: string; dateHeureFin: string;
   archivee: boolean; jury: Jury[]; resultat: Result | null; corrections: Correction[] }
-type DefenseList = { contenu: Defense[]; suivante: boolean }
+export type DefenseList = { contenu: Defense[]; suivante: boolean }
 const dt = new Intl.DateTimeFormat('fr-MA', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Casablanca' })
 const decimal = new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 2 })
 const labels: Record<string,string> = { ENCADRANT: 'Encadrant', PRESIDENT: 'Président', RAPPORTEUR: 'Rapporteur',
@@ -109,11 +109,13 @@ export function DefensesPage({ profile, resource }: { profile: Profile; resource
   }
   if (!resource) return <>
     {action.feedback}<Feedback error={records?.error} />
-    {!records && <p role="status">Chargement du calendrier…</p>}
-    {records?.data && <section className="card"><h2>Calendrier</h2>
-      {records.data.contenu.length === 0 && <p>Aucune soutenance à afficher.</p>}
-      <ul>{records.data.contenu.map(item => <li key={item.id}><a href={'#soutenances/' + item.id}>
-        {item.etudiant} · {dt.format(new Date(item.dateHeureDebut))} · {item.salle.code}</a></li>)}</ul>
+    {!records && <Loading>Chargement du calendrier…</Loading>}
+    {records?.data && <section className="card dashboard-panel"><h2>Calendrier</h2>
+      {records.data.contenu.length ? <ul className="dashboard-list">{records.data.contenu.map(item =>
+        <li key={item.id}><div className="dashboard-line">
+          <a href={'#soutenances/' + item.id}>{item.etudiant}</a>
+          <small><time dateTime={item.dateHeureDebut}>{dt.format(new Date(item.dateHeureDebut))}</time> · Salle {item.salle.code}</small>
+        </div></li>)}</ul> : <EmptyState>Aucune soutenance à afficher.</EmptyState>}
       <div className="actions"><button className="secondary" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Précédent</button>
         <button className="secondary" disabled={!records.data.suivante} onClick={() => setPage(p => p + 1)}>Suivant</button></div>
     </section>}
@@ -124,7 +126,7 @@ export function DefensesPage({ profile, resource }: { profile: Profile; resource
   const mutable = item && !item.archivee && new Date(item.dateHeureFin).getTime() <= Date.now()
   return <><a href="#soutenances">Retour au calendrier</a>
     {action.feedback}<Feedback error={detail?.error} />
-    {!detail && <p role="status">Chargement de la soutenance…</p>}
+    {!detail && <Loading>Chargement de la soutenance…</Loading>}
     {item && <section className="card"><h2>{item.etudiant}</h2>
       <p>{dt.format(new Date(item.dateHeureDebut))} · {item.salle.code} · {item.salle.batiment}</p>
       <a href={apiUrl('/internships/' + item.conventionId + '/final-report/pdf')}>Télécharger le rapport final</a>

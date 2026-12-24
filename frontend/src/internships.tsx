@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, apiUrl } from './api'
 import type { AcademicYear, Choice, Page, Profile } from './api'
-import { Feedback, Field, Paged, useAction, useData } from './ui'
+import { Feedback, Field, Paged, TableScroll, useAction, useData } from './ui'
 
 const types = { STAGE_INITIATION: 'Stage d’initiation', STAGE_ETE: 'Stage d’été', PFE: 'PFE' }
 const offerStates = {
@@ -20,7 +20,7 @@ type Offer = {
   filieres: Choice[]; competences: Choice[]; statut: keyof typeof offerStates; motifRefus: string | null;
   eligible: boolean | null; anneeArchivee: boolean;
 }
-type Application = {
+export type Application = {
   id: number; offreId: number; offre: string; entreprise: string; etudiant: string; filiere: string;
   typeOffre: keyof typeof types; anneeUniversitaire: string; statut: keyof typeof applicationStates; message: string | null;
   motifRefus: string | null; cvNom: string; lettreNom: string; deposeeLe: string; confirmationDeadline: string | null;
@@ -223,10 +223,13 @@ function OfferList({ profile }: { profile: Profile }) {
   const skills = useData<Choice[]>('/referentials/competences')
   const companies = useData<Choice[]>(profile.role === 'ETUDIANT' ? '/offers/companies' : null)
   return <div className="sections">
-    <section className="card">
-      {profile.role === 'ENTREPRISE' && (profile.entreprise?.statutValidation === 'VALIDEE'
-        ? <a href="#offres/nouvelle">Créer une offre</a>
-        : <p className="alert">Le coordinateur doit valider votre entreprise avant la création d’une offre.</p>)}
+    <section className="card dashboard-panel offer-filters">
+      <div className="section-heading"><h2>Recherche et filtres</h2>
+        {profile.role === 'ENTREPRISE' && profile.entreprise?.statutValidation === 'VALIDEE' &&
+          <a className="button" href="#offres/nouvelle">Créer une offre</a>}
+      </div>
+      {profile.role === 'ENTREPRISE' && profile.entreprise?.statutValidation !== 'VALIDEE' &&
+        <p className="alert">Le coordinateur doit valider votre entreprise avant la création d’une offre.</p>}
       <form onSubmit={event => { event.preventDefault(); setFilter(query(event.currentTarget)); setPage(0) }}>
         <div className="fields">
           <Field name="q" label="Rechercher par mot-clé ou entreprise" maxLength={180} />
@@ -242,10 +245,11 @@ function OfferList({ profile }: { profile: Profile }) {
       </form>
     </section>
     <Paged result={result} page={page} setPage={setPage}>{items => <div className="recruitment-grid">
-      {items.map(offer => <article className="card" key={offer.id}>
+      {items.map(offer => <article className="card offer-card" key={offer.id}>
+        <p className="offer-type">{types[offer.typeOffre]} · {offer.dureeMois} mois</p>
         <h2><a href={`#offres/${offer.id}`}>{offer.titre}</a></h2>
         <p>{offer.entreprise} · {offer.ville}</p>
-        <p>{types[offer.typeOffre]} · {offer.dureeMois} mois · Jusqu’au {dateLabel(offer.dateLimite)}</p>
+        <p className="muted">Jusqu’au <time dateTime={offer.dateLimite}>{dateLabel(offer.dateLimite)}</time></p>
         {profile.role === 'ETUDIANT' ? <span className="badge">{offer.eligible ? 'Filière et niveau admissibles' : 'Hors critères de candidature'}</span>
           : statusBadge(offer.statut, offerStates[offer.statut])}
       </article>)}
@@ -356,11 +360,11 @@ function ApplicationList({ profile }: { profile: Profile }) {
       setPage(0)
       setFilter(query(event.currentTarget))
     }}>
-      <div className="fields"><FilterSelect name="statut" label="Statut" options={applicationStates} /></div>
-      <button>Filtrer les candidatures</button>
+        <div className="filter-actions"><FilterSelect name="statut" label="Statut" options={applicationStates} />
+          <button>Filtrer les candidatures</button></div>
     </form></section>
     <section className="card"><Paged result={result} page={page} setPage={setPage}>{items =>
-      <div className="table-scroll"><table>
+      <TableScroll label="Liste des candidatures"><table>
         <thead><tr><th>Offre</th><th>{profile.role === 'ETUDIANT' ? 'Entreprise' : 'Étudiant'}</th><th>Statut</th><th>Entretien</th></tr></thead>
         <tbody>{items.map(item => <tr key={item.id}>
           <td><a href={`#candidatures/${item.id}`}>{item.offre}</a></td>
@@ -369,7 +373,7 @@ function ApplicationList({ profile }: { profile: Profile }) {
             applicationStates[item.expirationAtteinte ? 'EXPIREE' : item.statut])}</td>
           <td>{item.entretien ? dateTime.format(new Date(item.entretien.dateHeure)) : '—'}</td>
         </tr>)}</tbody>
-      </table></div>}</Paged></section>
+      </table></TableScroll>}</Paged></section>
   </div>
 }
 

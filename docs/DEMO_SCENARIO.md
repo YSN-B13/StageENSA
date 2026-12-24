@@ -2,6 +2,8 @@
 
 Prévoir 10 à 15 minutes. Avec la configuration Compose par défaut, ouvrir [StageENSA Démonstration](http://localhost:8080/). Utiliser une copie isolée du jeu fictif et son répertoire PDF correspondant. Distribuer les identifiants des quatre comptes de présentation par un canal privé.
 
+Avant la présentation, vérifier la sonde de santé, les quatre connexions et l’accès au répertoire des PDF. Si la présentation inclut les notifications par e-mail, démarrer le profil Compose `demo` avec les envois activés vers Mailpit.
+
 | Durée | Rôle | Parcours |
 |---|---|---|
 | 2 min | Étudiant | Ouvrir le catalogue et ses filtres. Consulter les candidatures et les échéances. |
@@ -15,7 +17,17 @@ Prévoir 10 à 15 minutes. Avec la configuration Compose par défaut, ouvrir [St
 
 Le parcours PFE présente un PV initial à **14,40/20** et un PV révisé à **14,80/20**. La restauration autonome a vérifié ces notes et les empreintes des 173 PDF de l’instantané fictif. [Preuves de migration](reports/ARCHITECTURE_MIGRATION_REPORT.md)
 
-Pour un jeu neuf, créer un schéma dédié et le laisser installer par Flyway selon le [README](../README.md). Provisionner le coordinateur initial sur la filière de démonstration. `scripts/seed-recruitment-demo.ps1` peuple le socle via les API à partir d’un PDF fictif. Le script reçoit les mots de passe par paramètres sécurisés. Pour observer les e-mails avec le profil Compose `demo`, activer l’envoi vers Mailpit et consulter [sa boîte locale](http://localhost:8025/).
+Pour un jeu neuf, créer un schéma dédié et le laisser installer par Flyway selon le [README](../README.md). Provisionner le coordinateur initial sur la filière de démonstration. Le script existant `scripts/seed-recruitment-demo.ps1` attend l’URL locale `/stageensa/`. Pour l’utiliser, démarrer le JAR sur la base fictive avec `SERVER_CONTEXT_PATH=/stageensa`, puis exécuter la commande suivante avec PowerShell et un petit PDF fictif local.
+
+```powershell
+.\scripts\seed-recruitment-demo.ps1 -BaseUrl 'http://127.0.0.1:8080/stageensa/' `
+    -CoordinatorEmail 'coordinateur@example.test' `
+    -CoordinatorPassword (Read-Host 'Mot de passe du coordinateur' -AsSecureString) `
+    -DemoPassword (Read-Host 'Mot de passe des comptes fictifs' -AsSecureString) `
+    -Batch 'demo100' -PdfPath '.\recette-fictive.pdf'
+```
+
+Remplacer l’adresse de l’exemple par celle du coordinateur provisionné et le chemin du PDF par le fichier de test choisi. Mailpit affiche les notifications de démonstration sur [sa boîte locale](http://localhost:8025/).
 
 Pour reproduire l’état avancé des conventions, rapports et PV, restaurer un instantané de la base fictive et son répertoire de documents sur une instance de démonstration isolée. Les deux copies doivent être prises au même point de recette. Vérifier le compte connecté, une convention signée, un rapport, les versions de PV et les exports avant la présentation. Conserver les identifiants MySQL, les mots de passe de démonstration et l’instantané hors Git.
 

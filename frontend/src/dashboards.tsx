@@ -1,6 +1,10 @@
 import { useState } from 'react'
 import { api, apiUrl } from './api'
-import { Feedback, Field, useAction, useData } from './ui'
+import type { Page } from './api'
+import type { Application } from './internships'
+import type { Convention } from './conventions'
+import type { DefenseList } from './defenses'
+import { EmptyState, Feedback, Field, Loading, useAction, useData } from './ui'
 
 type Year = { id: number; libelle: string; active: boolean; cloturee: boolean }
 type Student = { candidaturesActives: number; conventions: { id: number; numero: string | null; statut: string }[];
@@ -13,8 +17,6 @@ type Company = { offresActives: number; candidaturesRecues: number; entretiensAV
 type Teacher = { etudiantsEncadres: number; rapportsDisponibles: number; soutenancesAVenir: number; notesASaisir: number }
 const date = new Intl.DateTimeFormat('fr-MA',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Casablanca'})
 const decimal = new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 2 })
-const quantity = (amount: number, singular: string, plural: string) =>
-  amount + ' ' + (amount === 1 ? singular : plural)
 const status: Record<string,string> = { BROUILLON: 'Brouillon', A_VALIDER: 'À valider', VALIDEE: 'Validée', REFUSEE: 'Refusée',
   SIGNEE: 'Signée', ANNULEE: 'Annulée', CONFIRMATION: 'Confirmation', ENTRETIEN: 'Entretien', SOUTENANCE: 'Soutenance',
   RAPPORT: 'Rapport d’avancement', SIGNATURE: 'Début de stage · signature requise' }
@@ -26,54 +28,93 @@ function Indicators({ items }: { items: {label: string; value: number; route: st
     </a>)}</div>
 }
 
+function DashboardList({ title, href, action, items, loading, error, empty }: {
+  title: string; href: string; action: string; items?: { href: string; label: string; detail: string }[];
+  loading: boolean; error?: string; empty: string;
+}) {
+  return <section className="card dashboard-panel">
+    <div className="section-heading"><h2>{title}</h2><a href={href}>{action}</a></div>
+    {loading && <Loading />}
+    <Feedback error={error} />
+    {items && (items.length ? <ul className="dashboard-list">{items.map(item => <li key={item.href}>
+      <div className="dashboard-line"><a href={item.href}>{item.label}</a><small>{item.detail}</small></div>
+    </li>)}</ul> : <EmptyState>{empty}</EmptyState>)}
+  </section>
+}
+
 export function CompanyDashboard() {
   const result = useData<Company>('/dashboard/company')
-  if (!result) return <p role="status">Chargement de l’activité de recrutement…</p>
-  const data = result.data
-  return <><Feedback error={result.error} />{data && <Indicators items={[
+  const records = useData<Page<Application>>('/applications?page=0')
+  const data = result?.data
+  return <><Feedback error={result?.error} />{!result && <Loading>Chargement de l’activité de recrutement…</Loading>}
+    {data && <Indicators items={[
     {label:'Offres actives',value:data.offresActives,route:'offres'},
     {label:'Candidatures reçues',value:data.candidaturesRecues,route:'candidatures'},
     {label:'Entretiens à venir',value:data.entretiensAVenir,route:'candidatures'},
     {label:'Stagiaires avec convention signée',value:data.stagiaires,route:'conventions'},
-  ]} />}</>
+    ]} />}
+    <DashboardList title="Candidatures" href="#candidatures" action="Voir toutes les candidatures" loading={!records}
+      error={records?.error} empty="Vous n’avez reçu aucune candidature."
+      items={records?.data?.content.slice(0, 4).map(item => ({ href: `#candidatures/${item.id}`,
+        label: item.offre, detail: item.entretien ? `${item.etudiant} · Entretien le ${date.format(new Date(item.entretien.dateHeure))}` : item.etudiant }))} />
+  </>
 }
 
 export function TeacherDashboard() {
   const result = useData<Teacher>('/dashboard/teacher')
-  if (!result) return <p role="status">Chargement de l’activité pédagogique…</p>
-  const data = result.data
-  return <><Feedback error={result.error} />{data && <Indicators items={[
+  const conventions = useData<Page<Convention>>('/conventions?page=0')
+  const defenses = useData<DefenseList>('/defenses?page=0')
+  const data = result?.data
+  return <><Feedback error={result?.error} />{!result && <Loading>Chargement de l’activité pédagogique…</Loading>}
+    {data && <Indicators items={[
     {label:'Étudiants encadrés',value:data.etudiantsEncadres,route:'conventions'},
     {label:'Rapports à consulter',value:data.rapportsDisponibles,route:'conventions'},
     {label:'Soutenances à venir',value:data.soutenancesAVenir,route:'soutenances'},
     {label:'Notes à saisir',value:data.notesASaisir,route:'soutenances'},
-  ]} />}</>
+    ]} />}
+    <div className="dashboard">
+      <DashboardList title="Dossiers encadrés" href="#conventions" action="Voir les stages" loading={!conventions}
+        error={conventions?.error} empty="Aucun dossier d’encadrement disponible."
+        items={conventions?.data?.content.slice(0, 4).map(item => ({ href: `#conventions/${item.id}`,
+          label: item.etudiant, detail: item.entreprise }))} />
+      <DashboardList title="Calendrier et jurys" href="#soutenances" action="Voir le calendrier" loading={!defenses}
+        error={defenses?.error} empty="Aucune soutenance à afficher."
+        items={defenses?.data?.contenu.slice(0, 4).map(item => ({ href: `#soutenances/${item.id}`,
+          label: item.etudiant, detail: `${date.format(new Date(item.dateHeureDebut))} · ${item.salle.code}` }))} />
+    </div>
+  </>
 }
 
 export function StudentDashboard() {
   const result = useData<Student>('/dashboard/student')
-  if (!result) return <p role="status">Chargement du suivi…</p>
+  if (!result) return <Loading>Chargement du suivi…</Loading>
   const data = result.data
   return <><Feedback error={result.error} />
-    {data && <div className="dashboard">
-      <section className="card"><h2>Candidatures</h2><p>{data.candidaturesActives} en cours</p>
-        <a href="#candidatures">Consulter mes candidatures</a></section>
-      <section className="card"><h2>Conventions</h2>{data.conventions.length ? <ul>{data.conventions.map(c =>
-        <li key={c.id}><a href={'#conventions/' + c.id}>{c.numero ?? 'Convention ' + c.id}</a> · {status[c.statut]}</li>)}</ul>
-        : <p>Aucune convention.</p>}</section>
-      <section className="card"><h2>Prochaines échéances</h2>{data.echeances.length ? <ul>{data.echeances.map(e =>
-        <li key={e.type + e.id}><a href={(e.type === 'SOUTENANCE' ? '#soutenances/' :
-          ['RAPPORT', 'SIGNATURE'].includes(e.type) ? '#conventions/' : '#candidatures/') + e.id}>
-          {status[e.type]} · {e.titre}</a> · {date.format(new Date(e.date))}</li>)}</ul> : <p>Aucune échéance programmée.</p>}</section>
+    {data && <div className="dashboard student-dashboard">
+      <section className="card dashboard-panel"><h2>Prochaines échéances</h2>{data.echeances.length ?
+        <ul className="dashboard-list">{data.echeances.map(e => <li key={e.type + e.id}>
+          <div className="dashboard-line"><a href={(e.type === 'SOUTENANCE' ? '#soutenances/' :
+            ['RAPPORT', 'SIGNATURE'].includes(e.type) ? '#conventions/' : '#candidatures/') + e.id}>{e.titre}</a>
+            <small>{status[e.type] ?? e.type} · <time dateTime={e.date}>{date.format(new Date(e.date))}</time></small></div>
+        </li>)}</ul> : <EmptyState>Aucune échéance programmée.</EmptyState>}</section>
+      <section className="card dashboard-panel"><h2>Mon parcours</h2>
+        <ul className="dashboard-list"><li className="dashboard-line"><a href="#candidatures">Consulter mes candidatures</a>
+          <strong>{data.candidaturesActives} en cours</strong></li></ul>
+        <h3>Conventions</h3>{data.conventions.length ? <ul className="dashboard-list">{data.conventions.map(c =>
+          <li key={c.id}><a href={'#conventions/' + c.id}>{c.numero ?? 'Convention ' + c.id}</a>
+            <span className={`badge ${c.statut.toLowerCase()}`}>{status[c.statut] ?? c.statut}</span></li>)}</ul>
+          : <EmptyState>Aucune convention.</EmptyState>}
+      </section>
     </div>}
   </>
 }
 
 function Histogram({ title, items }: { title: string; items: Category[] }) {
   const max = Math.max(1,...items.map(item => item.nombre))
-  return <section className="card"><h3>{title}</h3>{items.length ? <ul>{items.map((item,index) =>
-    <li key={item.libelle + index}><label>{item.libelle} · {item.nombre}<meter min={0} max={max} value={item.nombre} /></label></li>)}</ul>
-    : <p>Aucune donnée pour cette année.</p>}</section>
+  return <section className="card"><h2>{title}</h2>{items.length ? <ul className="chart-list">{items.map((item,index) =>
+    <li key={item.libelle + index}><div className="chart-label"><span>{item.libelle}</span><strong>{decimal.format(item.nombre)}</strong></div>
+      <span className="chart-track" aria-hidden="true"><span style={{ width: `${100 * item.nombre / max}%` }} /></span></li>)}</ul>
+    : <EmptyState>Aucune donnée pour cette année.</EmptyState>}</section>
 }
 
 export function CoordinatorDashboard() {
@@ -86,15 +127,22 @@ export function CoordinatorDashboard() {
   const action = useAction()
   const data = dashboard?.data
   return <>
-    <section className="card"><h2>Indicateurs de la filière</h2>
+    <section className="card dashboard-panel"><div className="section-heading"><h2>Indicateurs de la filière</h2>
       <label>Année universitaire<select value={selected} onChange={event => setYear(event.currentTarget.value)}>
         {!years?.data?.length && <option value="">Aucune année</option>}
         {years?.data?.map(y => <option key={y.id} value={y.id}>{y.libelle}{y.cloturee ? ' · archivée' : ''}</option>)}
-      </select></label>
+      </select></label></div>
       <Feedback error={years?.error || dashboard?.error} />
-      {data && <><p>{quantity(data.offres,'offre','offres')} · {quantity(data.conventionsEnAttente,'convention','conventions')} en attente</p>
-        <p>{quantity(data.places,'étudiant','étudiants')} avec convention signée sur {data.etudiants} · {decimal.format(data.tauxPlacement)} %</p>
-        <div className="actions">
+      {(!years || (selected && !dashboard)) && <Loading>Chargement des indicateurs…</Loading>}
+      {data && <><div className="coordinator-metrics">
+        <div><span>Taux de placement</span><strong>{decimal.format(data.tauxPlacement)} %</strong>
+          <small>{decimal.format(data.places)} sur {decimal.format(data.etudiants)} étudiants avec convention signée</small></div>
+        <div><a href="#offres">Offres de la filière</a><strong>{decimal.format(data.offres)}</strong></div>
+        <div><a href="#conventions">Conventions en attente</a><strong>{decimal.format(data.conventionsEnAttente)}</strong></div>
+      </div>
+        <details className="help-tip"><summary>Calcul du taux de placement</summary>
+          <p>Part des étudiants de la filière qui ont une convention signée pour l’année sélectionnée.</p></details>
+        <div className="actions export-actions">
           {[['students-without-internship','Étudiants sans stage'], ['conventions','Conventions'], ['defenses','Soutenances']].map(([key,label]) =>
             <a key={key} href={apiUrl('/exports/' + key + '?anneeId=' + selected)}>{label} (CSV)</a>)}
         </div></>}
@@ -112,7 +160,7 @@ export function CoordinatorDashboard() {
         </form></details>}
       {action.feedback}
     </section>
-    {data && <div className="dashboard">
+    {data && <div className="dashboard coordinator-charts">
       <Histogram title="Offres par secteur" items={data.secteurs} />
       <Histogram title="Offres par ville" items={data.villes} />
       <Histogram title="Charge d’encadrement" items={data.encadrants} />

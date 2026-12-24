@@ -1,18 +1,19 @@
-# StageENSA
+# StageENSA 1.0.0
 
 StageENSA gère les stages et PFE de l’ENSA Khouribga. L’interface React et l’API `/api/v1` sont servies par le JAR Spring Boot. La recette de migration est suivie dans le [rapport d’architecture](docs/reports/ARCHITECTURE_MIGRATION_REPORT.md). La référence du WAR WildFly est `950339e`.
 
+Le package 1.0.0 fournit le JAR livré et les sources applicatives du commit `7088f3d`. Le JAR conserve la version Maven interne `1.0.0-SNAPSHOT` du candidat vérifié. Décompresser le package, puis exécuter les commandes depuis le répertoire `StageENSA-1.0.0`.
+
 ## 1. Docker Compose
 
-Installer Docker avec Compose et le mode conteneurs Linux. Copier `.env.example` vers `.env`, puis définir les deux mots de passe MySQL. Pour provisionner le premier coordinateur, renseigner les champs `STAGEENSA_BOOTSTRAP_*` et activer le bootstrap lors du premier démarrage. Le mot de passe du coordinateur doit compter au moins 12 caractères et au plus 72 octets UTF-8. Désactiver le bootstrap une fois le compte créé.
+Installer Docker avec Compose et le mode conteneurs Linux. Copier `.env.example` vers `.env` avec `Copy-Item .env.example .env` sous PowerShell ou `cp .env.example .env` sous Linux et macOS. Définir les deux mots de passe MySQL. Pour provisionner le premier coordinateur sur une base vide, renseigner les champs `STAGEENSA_BOOTSTRAP_*` et régler `STAGEENSA_BOOTSTRAP_ENABLED=true`. Le mot de passe du coordinateur doit compter au moins 12 caractères et au plus 72 octets UTF-8. Après la création du compte, désactiver le bootstrap dans `.env` et relancer Compose pour appliquer la configuration.
 
 ```sh
-docker compose up --build -d
-docker compose logs -f app
-docker compose down
+docker compose up --build -d --wait
+docker compose ps
 ```
 
-Ouvrir [StageENSA](http://localhost:8080/). Compose conserve MySQL dans `mysql-data` et les PDF dans `stageensa-documents`. La commande `docker compose down -v` efface ces deux volumes. Utiliser `docker compose down` pour un arrêt normal.
+Ouvrir [StageENSA](http://localhost:8080/) et vérifier la disponibilité sur [Actuator](http://localhost:8080/actuator/health). Pour diagnostiquer le démarrage, utiliser `docker compose logs -f app`. Compose conserve MySQL dans `mysql-data` et les PDF dans `stageensa-documents`. La commande `docker compose down -v` efface ces deux volumes. Utiliser `docker compose down` pour un arrêt normal.
 
 Pour la démo, régler `STAGEENSA_MAIL_ENABLED=true` dans `.env`, puis lancer `docker compose --profile demo up --build -d`. Mailpit réceptionne les e-mails de test sur le réseau Compose. Sa boîte est consultable sur [Mailpit](http://localhost:8025/).
 

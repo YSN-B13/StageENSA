@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, apiUrl } from './api'
 import type { Page, Profile } from './api'
-import { Feedback, Field, Paged, useAction, useData } from './ui'
+import { Feedback, Field, Paged, TableScroll, useAction, useData } from './ui'
 import { FinalReport } from './defenses'
 
 const labels = {
@@ -15,7 +15,7 @@ type Details = {
   gratificationPrevue: boolean; montantMensuel: number | null;
 }
 type Tutor = { id: number; nom: string; email: string; fonction: string }
-type Convention = {
+export type Convention = {
   id: number; numero: string | null; statut: Status; etudiant: string; filiere: string; anneeUniversitaire: string;
   entreprise: string; typeOffre: string; dossier: Details; tuteur: Tutor | null; encadrantId: number | null; encadrant: string | null;
   motifDecision: string | null; pdfDisponible: boolean; documentSigneDisponible: boolean; anneeArchivee: boolean;
@@ -335,11 +335,11 @@ function ConventionList({ profile }: { profile: Profile }) {
       <label className="filter">Statut<select value={status} onChange={event => {setStatus(event.currentTarget.value); setPage(0)}}>
         <option value="">Tous les statuts</option>{Object.entries(labels).filter(([value]) => value !== 'APPROUVEE')
           .map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-      <Paged result={result} page={page} setPage={setPage}>{items => <div className="table-scroll"><table>
+      <Paged result={result} page={page} setPage={setPage}>{items => <TableScroll label="Suivi des conventions"><table>
         <thead><tr><th>Convention</th><th>Étudiant</th><th>Entreprise</th><th>Début</th><th>Statut</th></tr></thead>
         <tbody>{items.map(c => <tr key={c.id}><td><a href={`#conventions/${c.id}`}>{c.numero ?? `Convention ${c.id}`}</a></td>
           <td>{c.etudiant}</td><td>{c.entreprise}</td><td>{date(c.dossier.dateDebut)}</td><td><Badge status={c.statut} /></td></tr>)}</tbody>
-      </table></div>}</Paged>
+      </table></TableScroll>}</Paged>
     </section>
     {profile.role === 'ENTREPRISE' && <section className="card"><h2>Tuteurs professionnels</h2><Tutors /></section>}
     {profile.role === 'COORDINATEUR' && <section className="card"><h2>Grille d’évaluation</h2><CriteriaPanel /></section>}

@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { api, apiUrl, ApiError } from './api'
 import type { AcademicYear, Account, Audit, Choice, Notice, Page, Profile, Role, Status } from './api'
-import { Feedback, Field, Paged, useAction, useData } from './ui'
+import { Feedback, Field, Loading, Paged, TableScroll, useAction, useData } from './ui'
 import { ApplicationsPage, OfferPage } from './internships'
 import { ConventionsPage } from './conventions'
 import { DefensesPage } from './defenses'
@@ -30,7 +30,7 @@ function Identity({ profile }: { profile?: Profile }) {
 
 function Credentials({ login = false }: { login?: boolean }) {
   return <div className="fields">
-    <Field name="email" label="Adresse e-mail" type="email" required maxLength={190} />
+    <Field name="email" label="Adresse e-mail" type="email" autoComplete={login ? 'username' : 'email'} required maxLength={190} />
     <Field name={login ? 'currentPassword' : 'password'} label="Mot de passe" type="password" required maxLength={72} />
   </div>
 }
@@ -175,17 +175,17 @@ function Notifications({ refresh }: { refresh: () => void }) {
   const [page, setPage] = useState(0)
   const [revision, setRevision] = useState(0)
   const result = useData<Page<Notice>>(`/notifications?page=${page}`, revision)
-  const action = useAction()
+  const action = useAction({ toast: true })
   return <section className="card">{action.feedback}
-    <Paged result={result} page={page} setPage={setPage}>{items => <ul className="notices">
-      {items.map(item => <li key={item.id}><div><strong>{item.titre}</strong>
+    <Paged result={result} page={page} setPage={setPage} empty="Vous n’avez aucune notification.">{items => <ul className="notices">
+      {items.map(item => <li key={item.id} data-unread={!item.lu}><div><strong>{item.titre}</strong>
         {!item.lu && <span className="badge en_attente">Non lue</span>}
-        <p>{item.message}</p><small>{date(item.createdAt)}</small></div>
+        <p>{item.message}</p><small><time dateTime={item.createdAt}>{date(item.createdAt)}</time></small></div>
         {!item.lu && <button className="secondary" disabled={action.busy} onClick={() => void action.run(async () => {
           await api(`/notifications/${item.id}/read`, 'POST')
           setRevision(value => value + 1)
           refresh()
-        })}>Marquer comme lue</button>}</li>)}
+        }, 'Notification marquée comme lue.')}>Marquer comme lue</button>}</li>)}
     </ul>}</Paged>
   </section>
 }
@@ -229,7 +229,7 @@ function Accounts({ section }: { section: 'students' | 'companies' | 'teachers' 
           <option value="">Tous les statuts</option>
           {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>}
-      <Paged result={result} page={page} setPage={setPage}>{items => <div className="table-scroll">
+      <Paged result={result} page={page} setPage={setPage}>{items => <TableScroll label="Liste des comptes">
         <table><thead><tr><th>Compte</th><th>Statut</th><th>Actions</th></tr></thead>
           <tbody>{items.map(item => <tr key={item.compteId}>
             <td><strong>{item.raisonSociale ?? `${item.prenom} ${item.nom}`}</strong><br />
@@ -249,10 +249,10 @@ function Accounts({ section }: { section: 'students' | 'companies' | 'teachers' 
             </div></td>
           </tr>)}</tbody>
         </table>
-      </div>}</Paged>
+      </TableScroll>}</Paged>
     </section>
-    {reject && <dialog ref={node => { if (node && !node.open) node.showModal() }} onCancel={() => setReject(null)}>
-      <h2>Refuser {reject.raisonSociale}</h2>
+    {reject && <dialog aria-labelledby="refusal-title" ref={node => { if (node && !node.open) node.showModal() }} onCancel={() => setReject(null)}>
+      <h2 id="refusal-title">Refuser {reject.raisonSociale}</h2>
       <form onSubmit={event => {
         event.preventDefault()
         void change(`/accounts/companies/${reject.entrepriseId}/reject`, formValues(event.currentTarget))
@@ -270,11 +270,11 @@ function AuditPage() {
   const [page, setPage] = useState(0)
   const result = useData<Page<Audit>>(`/audit?page=${page}`)
   return <section className="card"><Paged result={result} page={page} setPage={setPage}>{items =>
-    <div className="table-scroll"><table><thead><tr><th>Date</th><th>Ressource</th><th>Auteur</th><th>Décision</th><th>Motif</th></tr></thead>
+    <TableScroll label="Historique des décisions"><table><thead><tr><th>Date</th><th>Ressource</th><th>Auteur</th><th>Décision</th><th>Motif</th></tr></thead>
       <tbody>{items.map(item => <tr key={item.id}><td>{date(item.createdAt)}</td>
         <td>{item.entiteType} #{item.entiteId}</td><td>Compte #{item.auteurCompteId}</td>
         <td>{item.decision.replaceAll('_', ' ')}</td><td>{item.motif}</td></tr>)}</tbody>
-    </table></div>}</Paged></section>
+    </table></TableScroll>}</Paged></section>
 }
 
 const navigation = [
@@ -301,8 +301,25 @@ function Workspace({ profile, route, update, onLogout }: {
     ...(profile.role === 'COORDINATEUR' ? [...coordination, ['parametres', 'Paramètres']] : [])]
   const [section, resource] = route.split('/')
   const current = nav.find(item => item[0] === section) ?? nav[0]
+  const pageTitle = current[1]
+  const home = current[0] === 'accueil'
   const count = unread?.data?.unreadCount
   const [menuOpen, setMenuOpen] = useState(false)
+  const mainRef = useRef<HTMLElement>(null)
+  const menuRef = useRef<HTMLButtonElement>(null)
+  const profileMenuRef = useRef<HTMLDetailsElement>(null)
+  const previousRoute = useRef(route)
+  useEffect(() => {
+    if (previousRoute.current !== route) {
+      if (profileMenuRef.current) profileMenuRef.current.open = false
+      mainRef.current?.focus()
+    }
+    previousRoute.current = route
+  }, [route])
+  useEffect(() => {
+    document.title = `${pageTitle} | StageENSA`
+    return () => { document.title = 'StageENSA' }
+  }, [pageTitle])
   const groups = [
     {label:'Espace personnel', keys:['accueil','profil','notifications']},
     {label:'Parcours de stage', keys:['offres','candidatures','conventions','soutenances']},
@@ -311,10 +328,12 @@ function Workspace({ profile, route, update, onLogout }: {
   return <div className="workspace">
     <a className="skip-link" href="#contenu-principal" onClick={event => {
       event.preventDefault()
-      document.getElementById('contenu-principal')?.focus()
+      mainRef.current?.focus()
     }}>Aller au contenu principal</a>
-    <aside className="sidebar">
-      <div className="sidebar-heading"><Brand /><button type="button" className="menu-toggle"
+    <aside className="sidebar" onKeyDown={event => {
+      if (event.key === 'Escape' && menuOpen) { setMenuOpen(false); menuRef.current?.focus() }
+    }}>
+      <div className="sidebar-heading"><Brand /><button type="button" className="menu-toggle" ref={menuRef}
         aria-controls="workspace-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}>
         {menuOpen ? 'Fermer' : 'Menu'}</button></div>
       <nav id="workspace-navigation" data-expanded={menuOpen} aria-label="Espace de travail">
@@ -329,31 +348,44 @@ function Workspace({ profile, route, update, onLogout }: {
       </nav>
       <p>ENSA Khouribga</p>
     </aside>
-    <div>
-      <header className="workspace-header"><div><strong>{profile.prenom} {profile.nom}</strong><small>{roles[profile.role]}</small></div>
-        <div className="actions"><a className="header-notice" href="#notifications">Notifications
-          {Boolean(count) && <span className="badge">{count} non lues</span>}</a>
-        <button className="secondary" disabled={action.busy} onClick={() => void action.run(async () => {
-          try { await api('/auth/logout', 'POST') }
-          catch (err) { if (!(err instanceof ApiError && err.status === 401)) throw err }
-          onLogout()
-        })}>Se déconnecter</button></div></header>
-      <main className="workspace-main sections" id="contenu-principal" tabIndex={-1}>
-        {action.feedback}<h1>{current[1]}</h1>
-        {current[0] === 'accueil' && <div className="dashboard">
-          <section className="card"><h2>{roles[profile.role]}</h2>
-            {profile.entreprise && <><p>{profile.entreprise.raisonSociale} · <Badge status={profile.entreprise.statutValidation} /></p>
-              {profile.entreprise.motifRefus && <p className="alert">{profile.entreprise.motifRefus}</p>}</>}
+    <div className="workspace-body">
+      <header className="workspace-header">
+        <div className="actions"><a className="header-notice" href="#notifications">
+          Notifications{Boolean(count) && <span className="badge notice-count" aria-hidden="true">{count}</span>}
+          </a><span className="visually-hidden" role="status">{count === undefined ? '' :
+            `${count} notification${count === 1 ? '' : 's'} non lue${count === 1 ? '' : 's'}`}</span>
+        </div>
+        <details className="profile-menu" ref={profileMenuRef} onKeyDown={event => {
+          if (event.key === 'Escape' && event.currentTarget.open) {
+            event.currentTarget.open = false
+            event.currentTarget.querySelector('summary')?.focus()
+          }
+        }}>
+          <summary><span>{profile.prenom} {profile.nom}</span><small>{roles[profile.role]}</small></summary>
+          <div className="profile-actions">
+            <a href="#profil" onClick={() => { if (profileMenuRef.current) profileMenuRef.current.open = false }}>Ouvrir mon profil</a>
+            <button className="secondary" disabled={action.busy} onClick={() => void action.run(async () => {
+              try { await api('/auth/logout', 'POST') }
+              catch (err) { if (!(err instanceof ApiError && err.status === 401)) throw err }
+              onLogout()
+            })}>Se déconnecter</button>
+          </div>
+        </details>
+      </header>
+      <main className="workspace-main sections" id="contenu-principal" tabIndex={-1} ref={mainRef}>
+        {action.feedback}<Feedback error={unread?.error} />
+        {home ? <header className="workspace-overview page-heading">
+          <p className="overview-role">Espace {roles[profile.role].toLocaleLowerCase('fr')}</p>
+          <h1>Bonjour, {profile.prenom}</h1>
+          <div className="workspace-context">
+            {profile.entreprise && <p>{profile.entreprise.raisonSociale} <Badge status={profile.entreprise.statutValidation} /></p>}
             {profile.etudiant && <p>{profile.etudiant.filiereLibelle} · {profile.etudiant.anneeUniversitaire}</p>}
             {profile.enseignant?.departement && <p>{profile.enseignant.departement}</p>}
             {profile.coordinateur && <p>{profile.coordinateur.filiereLibelle}</p>}
             <a href="#profil">Consulter mon profil</a>
-          </section>
-          <section className="card"><h2>Notifications</h2>
-            {count !== undefined && <p>{count} notification{count !== 1 ? 's' : ''} non lue{count !== 1 ? 's' : ''}</p>}
-            <Feedback error={unread?.error} /><a href="#notifications">Ouvrir les notifications</a>
-          </section>
-        </div>}
+          </div>
+          {profile.entreprise?.motifRefus && <div className="alert">{profile.entreprise.motifRefus}</div>}
+        </header> : <header className="page-heading"><h1>{current[1]}</h1></header>}
         {current[0] === 'accueil' && profile.role === 'ETUDIANT' && <StudentDashboard />}
         {current[0] === 'accueil' && profile.role === 'ENTREPRISE' && <CompanyDashboard />}
         {current[0] === 'accueil' && profile.role === 'ENSEIGNANT' && <TeacherDashboard />}
@@ -400,7 +432,7 @@ function App() {
   }, [attempt])
   if (error) return <main className="card startup"><Feedback error={error} />
     <button onClick={() => { setError(''); retry(value => value + 1) }}>Réessayer</button></main>
-  if (profile === undefined) return <main className="card startup" role="status">Connexion au service…</main>
+  if (profile === undefined) return <main className="card startup"><Loading>Connexion au service…</Loading></main>
   if (profile === null) return <PublicPage key={route} route={route} onLogin={value => {
     setProfile(value)
     window.location.hash = 'accueil'
