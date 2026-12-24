@@ -1,5 +1,12 @@
 # Historique des versions
 
+## Nettoyage du candidat autonome
+
+- Sauvegarde de la refonte UI des quatre rôles et de sa recette visuelle.
+- Installation du schéma par Flyway et suppression des scripts SQL de préparation historique.
+- Scripts de recette compatibles avec l’URL à la racine de Tomcat et captures générées hors des preuves versionnées.
+- Documentation du JAR, de Compose et de la reprise des données. La référence historique est repérée par `legacy-wildfly-v7`.
+
 ## Migration autonome
 
 - Build Maven Wrapper et JAR Spring Boot avec Tomcat et frontend React embarqués.

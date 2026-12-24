@@ -17,10 +17,10 @@ Avant la présentation, vérifier la sonde de santé, les quatre connexions et l
 
 Le parcours PFE présente un PV initial à **14,40/20** et un PV révisé à **14,80/20**. La restauration autonome a vérifié ces notes et les empreintes des 173 PDF de l’instantané fictif. [Preuves de migration](reports/ARCHITECTURE_MIGRATION_REPORT.md)
 
-Pour un jeu neuf, créer un schéma dédié et le laisser installer par Flyway selon le [README](../README.md). Provisionner le coordinateur initial sur la filière de démonstration. Le script existant `scripts/seed-recruitment-demo.ps1` attend l’URL locale `/stageensa/`. Pour l’utiliser, démarrer le JAR sur la base fictive avec `SERVER_CONTEXT_PATH=/stageensa`, puis exécuter la commande suivante avec PowerShell et un petit PDF fictif local.
+Pour un jeu neuf, créer un schéma dédié et le laisser installer par Flyway selon le [README](../README.md). Provisionner le coordinateur initial sur la filière de démonstration. Le script `scripts/seed-recruitment-demo.ps1` accepte l’URL locale à la racine de Tomcat ou sous `/stageensa`. Exécuter la commande PowerShell avec un PDF fictif local.
 
 ```powershell
-.\scripts\seed-recruitment-demo.ps1 -BaseUrl 'http://127.0.0.1:8080/stageensa/' `
+.\scripts\seed-recruitment-demo.ps1 -BaseUrl 'http://127.0.0.1:8080/' `
     -CoordinatorEmail 'coordinateur@example.test' `
     -CoordinatorPassword (Read-Host 'Mot de passe du coordinateur' -AsSecureString) `
     -DemoPassword (Read-Host 'Mot de passe des comptes fictifs' -AsSecureString) `
@@ -31,6 +31,6 @@ Remplacer l’adresse de l’exemple par celle du coordinateur provisionné et l
 
 Pour reproduire l’état avancé des conventions, rapports et PV, restaurer un instantané de la base fictive et son répertoire de documents sur une instance de démonstration isolée. Les deux copies doivent être prises au même point de recette. Vérifier le compte connecté, une convention signée, un rapport, les versions de PV et les exports avant la présentation. Conserver les identifiants MySQL, les mots de passe de démonstration et l’instantané hors Git.
 
-Arrêter les écritures avant d’exporter le SQL et de copier les PDF. Suivre la [procédure de sauvegarde et de restauration](../README.md#reprise-dune-base-v7). Une sauvegarde autonome contient déjà l’historique Flyway. Pour un instantané WildFly v7, utiliser la commande de comparaison et de baseline sur la copie avant le premier démarrage du JAR.
+Arrêter les écritures avant d’exporter le SQL et de copier les PDF. Suivre la [procédure de sauvegarde et de restauration](../README.md#reprise-dune-base-v7). Une sauvegarde autonome contient déjà l’historique Flyway. Pour un instantané antérieur à Flyway au schéma v7, utiliser la commande de comparaison et de baseline sur la copie avant le premier démarrage du JAR.
 
 Les PDF institutionnels officiels restent à obtenir. Les documents générés portent la mention de modèle provisoire.

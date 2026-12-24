@@ -1,6 +1,5 @@
 package ma.ensa.stageensa.supervision;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import ma.ensa.stageensa.accounts.Role;

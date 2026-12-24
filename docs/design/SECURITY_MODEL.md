@@ -1,13 +1,15 @@
-# Modèle de sécurité et d'autorisations — StageENSA (Phase 1 — Provisoire)
+# Modèle de sécurité et d'autorisations — StageENSA
 
 > **Principes :** Défense en profondeur côté serveur ; moindre privilège ; aucune confiance accordée aux contrôles frontend ; aucun cinquième rôle utilisateur (`RG2`).
+
+Le profil `prod` impose le cookie de session Secure et désactive OpenAPI. Les identifiants MySQL et SMTP restent dans la configuration externe. Les documents sont stockés dans un répertoire privé et servis après contrôle d’accès.
 
 ## 1. Authentification et gestion de session
 
 - **Mécanisme retenu :** **Session HTTP serveur + Cookie `JSESSIONID` (`HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS)** plutôt que JWT stateless.
   - *Justification (`F1.4`, `RG5`) :* Permet l'invalidation immédiate d'une session active lorsqu'un coordinateur désactive un compte (`RG5`), sans liste de révocation JWT complexe, et s'intègre nativement avec React en même origine.
 - **Mots de passe (`RG1`) :** `BCryptPasswordEncoder` (Spring Security 6.5.11). Jamais stockés ni journalisés en clair.
-- **CSRF & CORS :** Protection CSRF activée (`CookieCsrfTokenRepository` pour SPA React) ; CORS restreint à l'origine frontend configurée (inutile en déploiement même origine dans le WAR).
+- **CSRF & CORS :** Jeton CSRF conservé en session (`HttpSessionCsrfTokenRepository`) et transmis à React par `GET /api/v1/auth/csrf` ; React et l’API partagent la même origine dans le JAR autonome. En développement, le proxy Vite transmet les appels `/api`.
 
 ## 2. Matrice des permissions (RBAC + Contrôle au niveau ressource)
 

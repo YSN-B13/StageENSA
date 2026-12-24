@@ -10,7 +10,7 @@ Le candidat v7 vérifie les courses MySQL entre archivage et expiration ou rappe
 
 La mission de livraison a ajouté la régression RG13/RG48 dans `RecruitmentIntegrationTest.scheduledClosureReconcilesCapacityAndPreservesArchivedOffers`. Elle a réussi en Java isolé et sur MySQL 26.10.0. La concurrence de deux jobs sur la même offre est vérifiée pour RG13. Voir le [rapport de préparation à la livraison](../reports/FINAL_RELEASE_REPORT.md).
 
-Les preuves proviennent des suites Ant et MySQL, de la recette HTTP et des parcours Playwright. Les commandes et décomptes figurent dans les rapports [Phase 6](../reports/PHASE_06_REPORT.md) et [Phase 6.1](../reports/PHASE_06_01_REPORT.md).
+Les preuves actives proviennent de Surefire, Failsafe sur MySQL, de la recette HTTP et de Playwright. Les 84 lignes se rattachent à la [recette académique du candidat 7088f3d](../reports/FINAL_ACCEPTANCE_REPORT.md). Les essais sur le runtime v7 sont conservés comme preuves historiques.
 
 - **Comptes** — [AccountsIntegrationTest.java](../../backend/src/test/java/ma/ensa/stageensa/AccountsIntegrationTest.java)
 - **Recrutement** — [RecruitmentIntegrationTest.java](../../backend/src/test/java/ma/ensa/stageensa/RecruitmentIntegrationTest.java)
@@ -47,7 +47,7 @@ Les preuves proviennent des suites Ant et MySQL, de la recette HTTP et des parco
 | F6.1 | PASS | Phase 6.1 · dépôt HTTP au seuil exact, refus au-delà et contrôle du téléchargement. |
 | F6.2 | PASS | Conventions · composition du jury |
 | F6.3 | PASS | MySQL · `pfeReportSchedulingNotesAndVersionedCorrection` oppose le même jury dans deux salles. `simultaneousReservationsWithDistinctJuriesCannotShareARoom` oppose deux jurys distincts dans la même salle. Une seule réservation réussit dans chaque course. |
-| F6.4 | PASS | Recette WildFly · notifications internes et 12 envois SMTP pour la planification et les deux PV. |
+| F6.4 | PASS | Recette historique v7 · notifications internes et 12 envois SMTP pour la planification et les deux PV. |
 | F6.5 | PASS | Conventions · notes et deux versions du PV |
 | F7.1 | PASS | Conventions · les événements cités dans le sujet sont vérifiés dans l’application et l’outbox pour leurs destinataires. La recette autonome prouve la reprise par SMTP local. |
 | F7.2 | PASS | Playwright · tableau étudiant en trois formats, candidatures et conventions comparées à l’API et section échéances affichée. |
@@ -61,7 +61,7 @@ Les preuves proviennent des suites Ant et MySQL, de la recette HTTP et des parco
 | RG2 | PASS | AccountService / SecurityConfig | Rôle public imposé et création d’enseignant protégée — Comptes |
 | RG3 | PASS | OfferService | Entreprise en attente et validation — Recrutement, Comptes |
 | RG4 | PASS | AccountService | Numéro unique, année et filière — Comptes |
-| RG5 | PASS | AccountService / SecurityConfig | Révision MySQL, quatre sessions et vérification HTTP sur deux instances WildFly. |
+| RG5 | PASS | AccountService / SecurityConfig | Révision MySQL, quatre sessions et vérification HTTP sur deux instances historiques v7. |
 | RG6 | PASS | ConventionAccess / services métier | Accès croisés par rôle, propriétaire, jury, encadrement et filière. `validationCatalogAndPublishedFieldsFollowScope`, `lifecycleDocumentsInterviewsReasonsAndArchive`, test PFE et comparaison CSV multi-filières. |
 | RG7 | PASS | OfferService | Propriété, filières ciblées et accès du coordinateur — Recrutement |
 | RG8 | PASS | OfferPolicy / ParametreService / offre | Bornes configurables dans les intervalles normatifs, conservation des offres publiées et mise à jour concurrente vérifiée sur MySQL. |
@@ -69,7 +69,7 @@ Les preuves proviennent des suites Ant et MySQL, de la recette HTTP et des parco
 | RG10 | PASS | OfferPolicyTest | Échéance à J et à la date de début, durée calendaire |
 | RG11 | PASS | OfferService | Catalogue et accès direct selon l’état — Recrutement |
 | RG12 | PASS | OfferService | Champs protégés après publication — Recrutement |
-| RG13 | PASS | OfferClosureJob / ApplicationService | Échéance et capacité vérifiées. Régression sur une offre complète hors confirmation, avec deux jobs WildFly bloqués simultanément sur sa ligne MySQL. Une clôture et une seule entrée d’outbox après libération. |
+| RG13 | PASS | OfferClosureJob / ApplicationService | Échéance et capacité vérifiées. Régression sur une offre complète hors confirmation, avec deux jobs du runtime v7 bloqués simultanément sur sa ligne MySQL. Une clôture et une seule entrée d’outbox après libération. |
 | RG14 | PASS | OfferService | Course suppression/dépôt avec transactions distinctes — Recrutement |
 | RG15 | PASS | ApplicationService | Doublon et dépôt concurrent — Recrutement |
 | RG16 | PASS | ApplicationService | PFE et périmètre de filière — Recrutement, Conventions |
@@ -96,7 +96,7 @@ Les preuves proviennent des suites Ant et MySQL, de la recette HTTP et des parco
 | RG37 | PASS | DefenseService / SupervisionService | PFE avec soutenance et résultat de stage d’été — Conventions |
 | RG38 | PASS | DefenseService / PdfStorageService | Planification sans rapport refusée. HTTP accepte 20 971 520 octets, refuse l’octet supplémentaire sans entrée ni fichier orphelin. |
 | RG39 | PASS | DefenseService | Jury distinct avec encadrant — Conventions |
-| RG40 | PASS | DefenseRepository / DefenseService | Créneaux concurrents et adjacents — Conventions. Conflit d’un enseignant affecté dans une autre salle confirmé sur WildFly. |
+| RG40 | PASS | DefenseRepository / DefenseService | Créneaux concurrents et adjacents — Conventions. Conflit d’un enseignant affecté dans une autre salle confirmé lors de la recette historique v7. |
 | RG41 | PASS | DefensePolicyTest / DefenseService | Calcul exact, bornes des notes et pondérations |
 | RG42 | PASS | DefensePolicyTest / EvaluationPolicy | Moyenne, admission et mentions |
 | RG43 | PASS | DefenseService | Validation concurrente du PV initial, note verrouillée, approbation et anciennes versions conservées — Conventions |
@@ -170,7 +170,7 @@ Les preuves proviennent des suites Ant et MySQL, de la recette HTTP et des parco
 | **RG27** | F4.3, F4.5 | COORDINATEUR | `dateDebutStage` | Validation impossible après `dateDebutStage` ; aucun démarrage effectif de stage sans statut `SIGNEE`. | `409`/`400` si `today >= dateDebutStage` lors de la validation. | `T-RG27` : contrôle date avant début et blocage démarrage sans signature. **PROVISOIRE** |
 | **RG28** | F4.5, F7.1 | SYSTEME | Conventions non `SIGNEE` à `J-7` | Job quotidien idempotent : alerte coordinateur à `dateDebutStage - 7 jours` (paramètre `RG46`). | Pas de doublon d'alerte lors des rejeux du job. | `T-RG28` : simulation à `J-7` et idempotence. **PROVISOIRE** |
 | **RG29** | F4.5 | ENTREPRISE, COORDINATEUR | Convention `SIGNEE` | Immuabilité stricte de la convention signée ; toute modification passe par un `Avenant` versionné et validé. | `409` sur `PUT/PATCH` direct d'une convention `SIGNEE`. | `T-RG29` : modification directe bloquée, création d'avenant autorisée. **PROVISOIRE (Q6)** |
-| **RG30** | F4.4 | COORDINATEUR, ETUDIANT, ENTREPRISE | Convention `VALIDEE` (ou `SIGNEE`) | Génération PDF OpenPDF depuis la version validée ; numéro unique `CONV-ANNEE-NNNN` (`UNIQUE`). | `409` si génération demandée avant `VALIDEE`. | `T-RG30` : format `CONV-YYYY-0001`, unicité et contenu PDF non vide. **PROVISOIRE (Q10, Q12)** |
+| **RG30** | F4.4 | COORDINATEUR, ETUDIANT, ENTREPRISE | Convention `VALIDEE` (ou `SIGNEE`) | Génération PDF PDFBox depuis la version validée ; numéro unique `CONV-ANNEE-NNNN` (`UNIQUE`). | `409` si génération demandée avant `VALIDEE`. | `T-RG30` : format `CONV-YYYY-0001`, unicité et contenu PDF non vide. **PROVISOIRE (Q10, Q12)** |
 
 ### Module 5 — Encadrement et suivi (RG31–RG36)
 

@@ -1,23 +1,32 @@
-# Build outputs
-build/
-dist/
+# Build outputs and local verification
+/target/
+/build/
+/dist/
+/output/
+/lib/
 *.war
 *.jar
-!lib/**/.gitkeep
 
 # Local configuration & secrets (never commit)
 build.properties
 backend/src/main/resources/application-local.properties
 config/stageensa-local.properties
+/config/runtime.properties
 *.local.properties
 .env
 .env.*
-
-# Downloaded Java libraries (rebuilt via scripts/fetch-dependencies.ps1)
-lib/compile/*.jar
-lib/runtime/*.jar
-lib/provided/*.jar
-lib/test/*.jar
+!.env.example
+*.local.json
+*.local.ini
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+/backups/
+/private/
+*.sql.gz
+*.sql.dump
 
 # Frontend
 frontend/node_modules/
@@ -36,6 +45,3 @@ stageensa-uploads/
 *.log
 Thumbs.db
 .DS_Store
-
-target/
-!.env.example

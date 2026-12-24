@@ -1,6 +1,6 @@
-# Contrats d'API REST (`/api/v1`) — StageENSA (Phase 1 — Provisoire)
+# Contrats d'API REST (`/api/v1`) — StageENSA
 
-> **Statut :** Provisoire (à réconcilier avec les diagrammes UML `D2`/`D3`). Aucun contrôleur métier n'est implémenté en Phase 1.  
+> Le JAR autonome sert `/api/v1` à la même origine que React. La description des routes implémentées est exposée sur `/v3/api-docs` et `/swagger-ui.html` avec le profil `dev`. Les tableaux ci-dessous décrivent la conception des opérations métier.
 > **Principes :** Préfixe `/api/v1` ; JSON UTF-8 ; opérations métier explicites (`POST .../submit`, `approve`, `reject`, `confirm`) ; aucune requête `GET` ne modifie l'état.
 
 ## 1. Codes HTTP et format d'erreur standard

@@ -193,24 +193,21 @@ Interface française, responsive, navigation par rôle, libellés d'états compr
 
 ## 7. Architecture et environnement
 
-### 7.1 Inventaire réel validé (Phase 0.1)
+### 7.1 Environnement de référence
 
-| Outil | Version / décision |
+| Couche | Version ou choix |
 |---|---|
-| JDK | Oracle JDK `25.0.5` (`javac 25.0.5`) |
-| Ant | `1.10.17` (pool Eclipse `.p2`, exécuté via `scripts/antw.cmd` ; aucun Ant 1.9 installé, sans Maven) |
-| Eclipse | Enterprise Java and Web Developers 2026-09 (4.41.0), build 20260903-0720 |
-| WildFly | `41.0.1.Final` validé avec déploiement WAR (`jboss-deployment-structure.xml` + `spring.jta.enabled=false`) |
-| MySQL | MySQL Community Server `26.10.0` + `mysql-connector-j:26.10.0` validés sur `stageensa_dev` |
-| Agent | OpenAI Codex + adaptation PStack (`.agents/skills/stageensa-engineering/SKILL.md`) |
-| Frontend | React + TypeScript, Node `v22.23.3` / `npm.cmd` `10.9.9` ; choix proposé parmi les deux options du sujet |
-| Backend | Spring Boot `3.5.16`, Spring MVC, Security `6.5.11`, Data JPA `3.5.13`, Bean Validation `8.0.3.Final` |
+| Java | Oracle JDK 25.0.5 |
+| Build | Maven Wrapper 3.9.11, Surefire et Failsafe |
+| Backend | Spring Boot 3.5.16, Tomcat embarqué, Spring Security, Spring Data JPA et Bean Validation |
+| Données | MySQL Community Server 26.10.0, Connector/J 26.10.0, HikariCP et Flyway |
+| Frontend | React 19, TypeScript, Vite, Node 22.23.3 et npm 10.9.9 |
+| Documents et e-mails | Apache PDFBox et Spring Mail |
+| Déploiement | JAR exécutable ou Docker Compose |
 
-### 7.2 Décision d'architecture ADR-001 (proposée)
+### 7.2 Décision d’architecture
 
-Priorité : conserver le backend Spring Boot 3 et le frontend React demandés explicitement p.9–10. Spring Boot 3.5.16 documente la compatibilité Java 25 et le déploiement WAR traditionnel. WildFly 41 annonce des tests sur Java 25. Ces deux faits ne garantissent pas le fonctionnement de leur combinaison (JPA, CDI, logging, Servlet, Jackson, validation, classloading). Tester un WAR minimal avec SpringBootServletInitializer, puis connexion MySQL, transaction JPA, sécurité et tâche planifiée. Choisir un unique fournisseur effectif pour JPA, validation, JSON et logging, documenter les exclusions de modules si nécessaires et éviter les bibliothèques Servlet embarquées en double.
-
-Si l'intégration WildFly échoue, privilégier un Spring Boot autonome assemblé avec Ant et JAR locaux, après accord sur l'abandon de WildFly. Si WildFly est impératif, soumettre au professeur une variante Jakarta EE native (JAX-RS, CDI, JPA, Jakarta Security/session, timers EJB, Jakarta Mail ; JSF possible seulement si le frontend alternatif est autorisé). Ne jamais remplacer Spring Boot ou React sans validation. Ne pas mélanger les deux architectures dans la même implémentation. Si la gestion manuelle du graphe Spring s'avère disproportionnée, soumettre l'alternative Gradle avec cache local au propriétaire ; ne pas l'utiliser sans accord. Maven interdit par la contrainte utilisateur.
+L’[ADR-002](docs/adr/ADR-002-standalone-maven.md) approuve Maven et le runtime Spring Boot autonome. Tomcat sert l’API et les ressources React à la même origine. Flyway applique les migrations sur base vierge et Hibernate contrôle le schéma au démarrage. La reprise v7 passe par la procédure de sauvegarde, de comparaison et de baseline explicite du [README](README.md#reprise-dune-base-v7).
 
 ### 7.3 Architecture logique
 
@@ -227,7 +224,7 @@ flowchart LR
     OUT --> MAIL[SMTP]
 ```
 
-Monolithe modulaire, API JSON `/api/v1`, DTO séparés des entités, services responsables des règles métier, repositories pour accès aux données, transactions pour opérations atomiques. Interface React même origine de préférence (assets dans WAR ou proxy de dev). Session serveur et cookie HttpOnly, Secure en HTTPS, SameSite adapté et protection CSRF ; choix autorisé par F1.4. Pas de microservices, pas de JWT nécessaire pour cette version.
+Monolithe modulaire, API JSON `/api/v1`, DTO séparés des entités, services responsables des règles métier, repositories pour accès aux données, transactions pour opérations atomiques. Interface React même origine de préférence (ressources du JAR ou proxy Vite en développement). Session serveur et cookie HttpOnly, Secure en HTTPS, SameSite adapté et protection CSRF ; choix autorisé par F1.4. Pas de microservices, pas de JWT nécessaire pour cette version.
 
 ### 7.4 Contrats API indicatifs
 
@@ -245,44 +242,13 @@ Monolithe modulaire, API JSON `/api/v1`, DTO séparés des entités, services re
 
 Les opérations d'état sont explicites plutôt qu'un PATCH arbitraire du statut. Réponses : 400 validation, 401 non authentifié, 403 accès interdit, 404 ressource non disponible, 409 conflit/transition impossible. Erreurs JSON stables sans stack trace. Spécification OpenAPI à maintenir.
 
-## 8. Dépendances Java locales — sans Maven
+## 8. Build et dépendances
 
-La disponibilité d'un JAR individuel n'implique pas la compatibilité du graphe complet. Les JAR peuvent être récupérés via archives officielles ou dépôt Maven Central **par téléchargement HTTP**, sans installer ni exécuter Maven. Les starters Spring ne contiennent pas toutes les dépendances. Utiliser le BOM Spring Boot comme manifeste de versions, lire les POM et leurs dépendances transitives (scope runtime/compile, exclusions, parents et BOM) ; ne jamais mélanger des versions arbitraires. Les versions et sommes SHA-256 exactes sont à figer après la preuve technique.
+Les dépendances Java sont déclarées dans le `pom.xml` et résolues par Maven Central à partir du BOM Spring Boot. Les versions explicitement verrouillées sont décrites dans le [rapport de migration des dépendances](docs/reports/MIGRATION_DEPENDENCIES.md). Le lockfile npm fixe les dépendances du frontend.
 
-| Bibliothèque | Téléchargement local ? | Décision / source |
-|---|---|---|
-| Spring Boot, autoconfigure | Oui, JAR séparés | `org.springframework.boot:spring-boot`, `spring-boot-autoconfigure` ; Central |
-| Spring Framework MVC, Core, Context, Beans, AOP, JDBC, TX, ORM | Oui, plusieurs JAR | `org.springframework:*` ; ensemble aligné BOM |
-| Spring Security (core/web/config/crypto) | Oui | `org.springframework.security:*` ; BCrypt via BCryptPasswordEncoder, pas de jBCrypt supplémentaire |
-| Spring Data JPA et Commons | Oui | `org.springframework.data:*` ; provider JPA unique |
-| Hibernate ORM | Oui | `org.hibernate.orm:hibernate-core` et transitives si géré par application ; éviter doublon WildFly |
-| Jakarta Persistence, Transaction, Servlet, Validation | Oui | APIs `jakarta.*` compatibles ; Servlet fournie par WildFly en WAR, ne pas copier indiscriminément les API serveur |
-| Hibernate Validator | Oui | `org.hibernate.validator:hibernate-validator` si nécessaire ; provider unique |
-| Jackson | Oui | `com.fasterxml.jackson.core:*` et modules datatype requis ; alignement BOM |
-| Logging (SLF4J + backend) | Oui | Alignement BOM, backend unique et intégration serveur vérifiée |
-| HikariCP | Oui | `com.zaxxer:HikariCP` si datasource Spring ; sinon datasource JNDI validée |
-| MySQL Connector/J | Oui, archive officielle | https://dev.mysql.com/downloads/connector/j/ ; JDBC standard, version compatible serveur réel |
-| PDF OpenPDF | Oui, JAR | `com.github.librepdf:openpdf` ; https://github.com/LibrePDF/OpenPDF ; retenir version compatible/licence validée et vérifier éventuelles transitives, polices et accents |
-| Spring Mail + Jakarta Mail / Angus | Oui | `org.springframework:spring-context-support`, `org.eclipse.angus:jakarta.mail` et activation/API selon BOM ; vérifier fournisseur serveur |
-| Planification | Déjà dans Spring | `@Scheduled` ; pas de Quartz supplémentaire |
-| CSV | JDK seul possible | Writer UTF-8 avec échappement correct, prévenir injection de formule ; Excel non nécessaire car alternative autorisée |
-| JUnit 5 | Oui | `org.junit.platform:junit-platform-console-standalone` version correspondant à JUnit 5 ; test-only |
-| Mockito | Oui, transitives | `org.mockito:mockito-core`, Byte Buddy/Objenesis selon POM ; optionnel, vérifier Java 25/agent JVM |
-| Tests Spring | Oui | `spring-test`, `spring-boot-test`, autoconfigure et transitives nécessaires ; test-only |
-| OpenAPI | Oui, option | Spécification YAML manuelle et Swagger UI statique, ou springdoc compatible à vérifier ; éviter graphe inutile |
-| Tomcat embarqué | Oui, plusieurs JAR | Seulement variante autonome, pas dans le WAR WildFly |
+### 8.1 Build reproductible
 
-Source des coordonnées : https://repo.maven.apache.org/maven2/ (naviguer groupId/artifactId/version). Ce tableau est un inventaire de familles, pas un lockfile exhaustif ; aucun JAR n'a été téléchargé ou exécuté lors de la rédaction. L'agent doit compléter et vérifier le graphe réel avant de construire le socle.
-
-### 8.1 Procédure reproductible proposée
-
-1. Exécuter `java -version`, `javac -version`, `ant -version`, `where java`, `where ant`, `mysql --version`, `node -v`, `npm -v`. Exécuter `SELECT VERSION(), @@version_comment;` dans MySQL.
-2. Inventorier WildFly extrait et démarrer `bin/standalone.bat` ; vérifier logs, ports et version effective du JDK.
-3. Créer `dependencies.lock.tsv` (groupe, artefact, version, scope, URL, SHA-256, licence, raison). Consigner toutes les transitives ; vérifier la provenance, les checksums publiés et calculés et la sécurité des versions.
-4. Script PowerShell `scripts/fetch-dependencies.ps1` : téléchargement depuis sources approuvées, contrôle du hash, échec explicite si différence. Aucun secret ni exécution de script distant non relu. Utiliser `lib/compile`, `lib/runtime`, `lib/provided`, `lib/test` selon le packaging ; éviter doublons.
-5. Ant : test minimal avec `javac` externe du JDK 25 si Ant 1.9 ne reconnaît pas la version. Préférer Ant 1.10.x après accord en cas de problème. Build hors Eclipse ; Eclipse importe le projet et référence les mêmes JAR.
-6. Cibles Ant proposées : `clean`, `verify-deps`, `compile`, `test`, `war`, `deploy` (local explicite), `verify`. Le frontend utilise npm et son lockfile, pas Maven. `ant war` ne doit pas télécharger implicitement des dépendances.
-7. Vérifier WAR déployable, aucun JAR test/provided dans `WEB-INF/lib`, logs propres, endpoint health, connexion DB, transaction et redémarrage. Documenter installation sur deuxième machine.
+Le Maven Wrapper exécute `npm ci`, construit les ressources React, compile Java, exécute les tests isolés et produit `target/stageensa.jar`. Le profil `mysql-integration` active les tests Failsafe sur une base dédiée `stageensa_test`. Les commandes et variables figurent dans le [README](README.md#3-développement-et-tests).
 
 ### 8.2 Structure de dépôt proposée
 
@@ -291,23 +257,21 @@ StageENSA/
 ├── PRODUCT_VISION.md
 ├── PRD.md
 ├── README.md
-├── build.xml
-├── build.properties.example
-├── dependencies.lock.tsv
+├── pom.xml
+├── mvnw, mvnw.cmd et .mvn/
+├── Dockerfile et docker-compose.yml
 ├── backend/src/main/java/
 ├── backend/src/main/resources/
-├── backend/src/main/webapp/
+├── backend/src/main/resources/db/migration/
 ├── backend/src/test/java/
 ├── frontend/
-├── lib/                       # dossiers par scope, binaires non suivis par défaut
-├── database/                  # scripts SQL versionnés, seed fictif
 ├── scripts/
 ├── docs/                      # UML, ADR, traçabilité, rapports de phase
 ├── .agents/skills/            # adaptation PStack
 └── .gitignore
 ```
 
-Ne pas versionner secrets, uploads, répertoires build, node_modules ou bibliothèques binaires sans décision de licence et redistribution. Conserver les scripts et le manifeste de dépendances pour reconstruction.
+Ne pas versionner secrets, uploads, répertoires build, node_modules ou bibliothèques binaires sans décision de licence et redistribution. Conserver le POM, les wrappers et le lockfile npm pour reconstruire le JAR.
 
 ## 9. Exigences non fonctionnelles et tests
 
@@ -321,7 +285,7 @@ Ne pas versionner secrets, uploads, répertoires build, node_modules ou biblioth
 | NFR-06 | Maintenabilité | Modules clairs, DTO, tests, erreurs explicites, commentaires seulement utiles |
 | NFR-07 | Performance (cible proposée) | p95 < 2 s pour pages/API ordinaires sur dataset démo local, conditions mesurées ; pagination |
 | NFR-08 | Accessibilité et UX | Navigation clavier, labels, contraste, erreurs lisibles, mobile/desktop |
-| NFR-09 | Reproductibilité | Build Ant à partir d'un clone et JAR vérifiés ; README, seed, configuration exemple |
+| NFR-09 | Reproductibilité | Build Maven Wrapper depuis un clone, lockfile npm, JAR exécutable, README, seed et configuration exemple |
 | NFR-10 | Confidentialité et audit | Données fictives en démo, secrets hors Git, lecture seule après archivage, logs sans mots de passe |
 
 Tests unitaires pour transitions, limites, notes et mentions ; tests intégration sur MySQL et serveur effectif ; tests API positifs/négatifs ; tests navigateur des quatre parcours ; vérification manuelle PDF/exports/e-mails. Exemple : jury 12,14,16 et tuteur 15 → moyenne jury 14, note finale 14,4, mention bien. Cas limites 10,12,14,16,20. Contrôler intervalle de planning [début,fin[ : deux créneaux adjacents autorisés, chevauchement partiel interdit. Scénarios concurrents avec transactions distinctes. Couvrir toutes les RG, y compris celles sans F propre. Ne pas déclarer de tests réussis sans résultats enregistrés.
@@ -348,8 +312,8 @@ Pour chaque phase, l'agent lit les deux documents et le PDF ; inspecte les fichi
 
 | ID | Question / ambiguïté | Proposition ou action |
 |---|---|---|
-| Q1 | Ant accepté à la place de Maven/Gradle ? WildFly imposé ? | Faire confirmer par professeur ; conserver Spring Boot/React par défaut |
-| Q2 | MySQL serveur réellement installé ? Ant 1.9.x exact ? | Vérifier commandes §8.1 ; 26.10.0 peut correspondre au pilote |
+| Q1 | Build et serveur d’application | Choix approuvé dans l’ADR-002 : Maven Wrapper et Tomcat embarqué. |
+| Q2 | Versions MySQL et Connector/J | MySQL Community Server et Connector/J 26.10.0 validés. |
 | Q3 | RG18 ne définit pas CONFIRMEE/EXPIREE ; RG22 vise plusieurs acceptations et F3.6 annule « les autres » ; RG23 autorise un par type/an | Valider délai pour acceptation unique, point de départ et portée d'annulation (même type/année ou toutes candidatures), et états additionnels ; ne pas coder ces choix silencieusement |
 | Q4 | RG20 : places consommées par quelles acceptations ? | Compter acceptations non expirées et confirmations distinctes ; libérer à expiration/annulation ; confirmer |
 | Q5 | Offre multi-filière et coordinateur limité à une filière | Définir si validation unique ou par filière, visibilité et responsabilité ; pas d'accès global implicite |
@@ -367,7 +331,7 @@ Pour chaque phase, l'agent lit les deux documents et le PDF ; inspecte les fichi
 
 | Phase | Dates proposées | Livrable / porte de sortie |
 |---|---|---|
-| 0 — Environnement | 12–15 déc. | Inventaire, JAR verrouillés pour prototype, Ant compile/test, WAR ou alternative approuvée, connexion DB et ADR |
+| 0 — Environnement | 12–15 déc. | Inventaire, build Maven, démarrage du JAR, connexion MySQL et ADR |
 | 1 — Conception (en parallèle avec 0) | 12–15 déc. | UML D1–D5, questions métier résolues, modèle et traçabilité validés avant logique métier |
 | 2 — Socle | 16–19 déc. | DB, comptes, profils, sécurité, F1, tests RG1–6 |
 | 3 — Offres et candidatures | 20–24 déc. | F2–F3, RG7–24, transitions, capacité, jobs et transactions |
@@ -380,7 +344,7 @@ Les dates sont une proposition de planification, non un engagement de faisabilit
 
 ## 13. Livrables et Definition of Done
 
-- Frontend React (ou Angular si choix revu), backend Spring Boot, code Ant et dépendances documentées ; jeu fictif ≥30 étudiants, ≥10 entreprises, ≥25 offres, ≥60 candidatures cohérentes avec RG ; README installation/exécution.
+- Frontend React (ou Angular si choix revu), backend Spring Boot, Maven Wrapper, lockfile npm et dépendances documentées ; jeu fictif ≥30 étudiants, ≥10 entreprises, ≥25 offres, ≥60 candidatures cohérentes avec RG ; README installation/exécution.
 - D1 cas d'utilisation (5 acteurs) ; D2 classes (attributs typés, cardinalités, enums, méthodes, associations et choix justifiés) ; D3 trois séquences S1 candidature→convention, S2 validation→PDF, S3 planning sans conflit ; D4 activité PFE intégrale ; D5 trois états-transitions offre/candidature/convention.
 - Rapport technique : introduction/objectifs, analyse référencée F, conception et traçabilité RG, architecture, réalisation/captures, tests/résultats, conclusion/perspectives.
 - Matrice finale RG → UML → service/classe réelle → test réel → résultat ; aucun identifiant de code inventé.
@@ -389,13 +353,11 @@ Les dates sont une proposition de planification, non un engagement de faisabilit
 ## 14. Sources techniques vérifiées le 12 décembre 2026
 
 - Sujet fourni, pp.1–3 (vision/acteurs), pp.4–5 (F), pp.6–8 (RG), pp.9–10 (architecture, conception, échéances).
-- Spring Boot 3.5 : https://docs.spring.io/spring-boot/3.5/system-requirements.html ; WAR : https://docs.spring.io/spring-boot/3.5/how-to/deployment/traditional-deployment.html
-- WildFly 41 : https://www.wildfly.org/news/2026/07/16/WildFly-41-is-released/
-- Ant : https://ant.apache.org/index.html ; https://ant.apache.org/manual/Tasks/javac.html
+- [Spring Boot 3.5 — Prérequis](https://docs.spring.io/spring-boot/3.5/system-requirements.html)
 - Connector/J : https://dev.mysql.com/downloads/connector/j/
 - PStack : https://github.com/cursor/plugins/blob/main/pstack/README.md
 - Skill StageENSA pour Codex : `.agents/skills/stageensa-engineering/SKILL.md`
 
 ## 15. Démarrage dans Codex
 
-> Lis PRODUCT_VISION.md, PRD.md et le PDF officiel. Exécute uniquement la phase 0 : inventaire réel de l'environnement, vérification de la version MySQL et Ant, analyse des bibliothèques locales et de leurs transitives, prototype minimal Spring Boot 3.5 + Ant + Java 25 + WildFly WAR avec MySQL. N'utilise pas Maven. N'implémente aucune fonctionnalité métier. Adapte les skills PStack nécessaires sans supposer les fonctions Cursor disponibles. Ne modifie pas les installations existantes sans accord. Consigne les commandes, versions, checksums, résultats et blocages dans docs/reports/PHASE_00_REPORT.md. Si l'architecture échoue, fournis les preuves et les options ; ne change pas de stack silencieusement. Arrête-toi après le rapport pour validation humaine.
+Lire `AGENTS.md`, le PDF académique, ce PRD et `PRODUCT_VISION.md`. Utiliser le Maven Wrapper et les commandes de vérification du README dans le périmètre de la tâche autorisée.

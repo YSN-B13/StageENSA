@@ -1,15 +1,15 @@
-# Stratégie de tests — StageENSA (Phase 1 — Provisoire)
+# Stratégie de tests — StageENSA
 
-> **Principe :** Aucun test prévu ci-dessous n'est implémenté ni exécuté en Phase 1. Seul `PrototypeSmokeTest` (2 tests) existe actuellement.
+> `mvnw clean verify` exécute les tests Java isolés. Le profil `mysql-integration` active Failsafe sur `stageensa_test`. Les commandes frontend, navigateur et Docker Compose figurent dans le [README](../../README.md).
 
-## 1. Pyramide de tests envisagée
+## 1. Niveaux de vérification
 
 1. **Tests unitaires & règles métier (JUnit 5) :**
    - Durées (`RG8`), dates (`RG10`, `RG21`, `RG27`, `RG34`, `RG36`), calculs `BigDecimal` et mentions (`RG41`, `RG42`), échappement CSV anti-injection de formule (`F7.4`), validation PDF (`NFR-02`).
    - Tests paramétrés (`@ParameterizedTest`) des 3 machines à états (`Offre`, `Candidature`, `Convention`) couvrant toutes les paires valides et invalides (`RG9`, `RG18`, `RG26`).
 2. **Tests de sécurité et permissions (Spring Test / MockMvc) :**
    - Matrice négative : anonyme (`401`), rôle interdit (`403`), accès horizontal IDOR (`403`), compte désactivé (`401`/`403`), CSRF manquant (`403`), année clôturée (`409`).
-3. **Tests d'intégration MySQL & transactionnels (JUnit 5 sur `stageensa_dev` / base de test dédiée) :**
+3. **Tests d'intégration MySQL & transactionnels (JUnit 5 sur la base dédiée `stageensa_test`) :**
    - Contraintes SQL (`UNIQUE`, `CHECK`, `FK`), rollback sur exception, génération séquentielle `CONV-ANNEE-NNNN`, requêtes d'agrégation dashboard (`RG47`), idempotence des jobs `@Scheduled` avec `ClockProvider` injectable.
 4. **Tests de concurrence multi-threads (`ExecutorService` + `CountDownLatch`) :**
    - `T-RG15` / `T-RG17` : 2 candidatures simultanées sur même offre / 6e candidature active.
@@ -17,8 +17,8 @@
    - `T-RG22` / `T-RG24` : confirmation simultanée + création atomique de convention.
    - `T-RG32` : 2 affectations simultanées à la 8e place d'un encadrant.
    - `T-RG40` : planification simultanée de 2 soutenances sur la même salle ou le même enseignant.
-5. **Tests API REST & WildFly :**
-   - Scénarios positifs et négatifs sur le WAR déployé sur WildFly 41.
+5. **Tests API REST sur Tomcat :**
+   - Scénarios positifs et négatifs sur le JAR Spring Boot ou son image Compose.
 6. **Tests End-to-End navigateur :**
    - 4 parcours complets (`ETUDIANT`, `ENTREPRISE`, `ENSEIGNANT`, `COORDINATEUR`), cycle PFE complet (jusqu'au PV) et cycle hors PFE (validation par évaluation tuteur), génération PDF et exports CSV.
 

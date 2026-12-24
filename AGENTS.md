@@ -25,15 +25,15 @@ Le projet couvre les sept modules : comptes et sécurité ; offres ; candidature
 |---|---|
 | Java | Oracle JDK `25.0.5` (`javac 25.0.5`) validé. |
 | Build backend | Maven Wrapper 3.9.11, Spring Boot Maven Plugin, Surefire et Failsafe. |
-| IDE | Eclipse Enterprise Java and Web Developers 2026-09 (4.41.0), build 20260903-0720. Le build doit aussi fonctionner hors IDE. |
-| Serveur | Tomcat embarqué. Voir ADR-002 et la référence historique WildFly 950339e. |
+| IDE | Au choix. Le Maven Wrapper reste le point d’entrée du build hors IDE. |
+| Serveur | Tomcat embarqué dans le JAR Spring Boot. Voir ADR-002. |
 | Backend | Spring Boot `3.5.16`, Spring MVC, Security `6.5.11`, Data JPA `3.5.13`, Hibernate `6.6.53.Final`, Bean Validation `8.0.3.Final`. |
 | Frontend | React + TypeScript, Node `v22.23.3`, `npm.cmd` `10.9.9` avec lockfile ; choix proposé parmi les options du PDF. |
 | Données | MySQL Community Server 26.10.0, Connector/J 26.10.0 et Flyway. |
 | Documents / mails | Apache PDFBox et Spring Mail. |
 | Tests | JUnit 5, Mockito si nécessaire, tests d'intégration MySQL et tests navigateur. |
 
-Le PDF demande Spring Boot et Angular ou React et prévoit Maven ou Gradle. L’ADR-002 consigne le choix Maven et Tomcat embarqué. Les preuves Ant et WildFly restent consultables depuis le commit 950339e.
+Le PDF demande Spring Boot et Angular ou React et prévoit Maven ou Gradle. L’ADR-002 consigne le choix Maven et Tomcat embarqué. La référence historique reste disponible au tag `legacy-wildfly-v7` (`950339e`).
 
 ### Dépendances Java
 
@@ -111,7 +111,7 @@ Un skill local `.agents/skills/stageensa-engineering/SKILL.md` formalise ce work
 
 | Phase | Périmètre autorisé | Porte de sortie |
 |---|---|---|
-| 0 | Inventaire, dépendances, prototype Ant/Spring Boot/WildFly/MySQL, adaptation PStack | Preuves techniques, lockfile de prototype, ADR et blocages documentés |
+| 0 | Inventaire, build Spring Boot/Maven, démarrage MySQL, adaptation PStack | Preuves techniques, graphe des dépendances, ADR et blocages documentés |
 | 1 | Conception, UML et clarification des règles | D1–D5 et sous-diagrammes, traçabilité et décisions approuvées |
 | 2 | Socle, DB, comptes, profils, authentification et rôles | F1 et RG1–6 vérifiées |
 | 3 | Offres, candidatures, entretiens, confirmation | F2–F3 et RG7–24 vérifiées |

@@ -10,7 +10,7 @@ const frontendRequire = createRequire(path.join(__dirname, '../frontend/package.
 const { chromium } = env.PLAYWRIGHT_MODULE
   ? require(env.PLAYWRIGHT_MODULE)
   : frontendRequire('playwright')
-const screenshots = env.STAGEENSA_SCREENSHOTS || 'docs/screenshots/phase-06-01'
+const screenshots = env.STAGEENSA_SCREENSHOTS || 'output/playwright/recette'
 const roles = [
   ['etudiant', 'Prochaines échéances'],
   ['entreprise', 'Offres actives'],

@@ -8,8 +8,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if (!$BaseUrl.IsLoopback -or $BaseUrl.Scheme -notin ('http', 'https') -or $BaseUrl.AbsolutePath.TrimEnd('/') -ne '/stageensa') {
-    throw "Indiquez l’URL locale /stageensa de la base fictive de démonstration."
+$contextPath = $BaseUrl.AbsolutePath.TrimEnd('/')
+if (!$BaseUrl.IsLoopback -or $BaseUrl.Scheme -notin ('http', 'https') -or
+    $contextPath -notin ('', '/stageensa') -or $BaseUrl.Query -or $BaseUrl.Fragment -or $BaseUrl.UserInfo) {
+    throw "Indiquez l’URL locale de la base fictive, à la racine ou sous /stageensa."
 }
 $api = $BaseUrl.AbsoluteUri.TrimEnd('/') + '/api/v1'
 $pdf = Get-Item -LiteralPath $PdfPath

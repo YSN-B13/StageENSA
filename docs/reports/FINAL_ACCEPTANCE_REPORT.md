@@ -1,5 +1,7 @@
 # Recette académique finale — StageENSA
 
+Cette recette documente la référence autonome `7088f3d`. Les résultats obtenus après la refonte UI et le nettoyage figurent dans le [rapport de nettoyage](../../CLEANUP_REPORT.md).
+
 ## Périmètre et décision
 
 Candidat autonome issu de `44914f5`. Référence WildFly v7 conservée à `950339e`. La recette porte sur les sept modules et les six lignes auparavant PARTIAL. Le runtime et les migrations sont ceux du candidat autonome. Les compléments apportés au dépôt portent sur les tests et la documentation.
@@ -18,7 +20,7 @@ Le sujet demande quatre profils, l’interface des modules 1 à 7, les règles R
 | Sauvegardes et historique | PASS. Copie dédiée de l’instantané autonome avec répertoire PDF. Les notes de 14,40 et 14,80/20 sont présentes pour deux versions chacune. La preuve antérieure couvre les 173 empreintes et le redémarrage. |
 | SMTP | PASS. Le rejeu réel après refus temporaire, la persistance de la tentative et Mailpit sont documentés dans la [recette de migration](ARCHITECTURE_MIGRATION_REPORT.md). Actualisation des preuves événementielles avec la suite MySQL. |
 
-SHA-256 du [JAR](../../target/stageensa.jar) `D2AC38B8D7BC8524AE269742782662DAC70F48753488EB7A87283AFEE9A9D7DF`. Les journaux locaux associés aux commandes de cette recette sont sous `.phase03-local/migration-audit/academic-*.log`. Les identifiants, sauvegardes et PDF privés restent hors des fichiers versionnés. Les tests ont utilisé des bases dédiées et une copie distincte des documents.
+SHA-256 du JAR de cette recette `D2AC38B8D7BC8524AE269742782662DAC70F48753488EB7A87283AFEE9A9D7DF`. Les journaux locaux associés aux commandes de cette recette sont sous `.phase03-local/migration-audit/academic-*.log`. Les identifiants, sauvegardes et PDF privés restent hors des fichiers versionnés. Les tests ont utilisé des bases dédiées et une copie distincte des documents.
 
 ## Conformité fonctionnelle
 

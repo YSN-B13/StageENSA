@@ -1,10 +1,10 @@
 # Décisions métier et questions ouvertes (Q1–Q14) — Phase 1
 
-> **Statut :** Document d'arbitrage. Seule **Q2** est `RESOLVED` par les preuves des Phases 0/0.1. Les décisions `PROPOSED` ou `NEEDS_APPROVAL` ne doivent pas être considérées comme approuvées tant qu'elles n'ont pas été validées par le binôme / l'encadrant académique.
+> **Statut :** Document d'arbitrage. Les décisions `PROPOSED` ou `NEEDS_APPROVAL` ne doivent pas être considérées comme approuvées tant qu'elles n'ont pas été validées par le binôme / l'encadrant académique.
 
 | ID | Règle(s) source(s) | Statut |
 |---|---|---|
-| Q1 | Architecture PRD §7 | **NEEDS_APPROVAL** |
+| Q1 | Architecture PRD §7 | **RESOLVED — ADR-002** |
 | Q2 | Environnement PRD §7.1 | **RESOLVED** |
 | Q3 | RG18, RG22, RG23, F3.6 | **RESOLVED — Phase 3** |
 | Q4 | RG20, RG22 | **RESOLVED — Phase 3** |
@@ -23,16 +23,13 @@
 
 ## Détail des analyses
 
-### Q1 — Ant et déploiement WildFly vs Maven/Gradle
-- **Source :** PDF p.10 (Maven ou Gradle), `AGENTS.md` §2 (Maven interdit, Ant obligatoire, WildFly 41).
-- **Ambiguïté :** Le PDF cite Maven/Gradle alors que la contrainte projet impose Ant sans Maven.
-- **Options :** (A) Conserver Ant `1.10.17` + WildFly `41.0.1.Final` (prouvé fonctionnel en Phase 0.1) avec accord académique ; (B) Revenir à Maven/Gradle (exclu par `AGENTS.md`).
-- **Recommandation :** Option A — conserver Ant `1.10.17` + WildFly `41.0.1.Final` (`jboss-deployment-structure.xml` + `spring.jta.enabled=false`).
-- **Conséquences techniques :** Déjà opérationnel ; nécessite uniquement confirmation académique. **Statut : NEEDS_APPROVAL.**
+### Q1 — Build et serveur d’application
 
-### Q2 — Versions réelles MySQL et Apache Ant
-- **Source :** PRD §7.1, §11.
-- **Résolution :** Vérifié en Phases 0 et 0.1 : **MySQL Community Server `26.10.0`** + **`mysql-connector-j:26.10.0`** ; **Apache Ant `1.10.17`** (pool Eclipse `.p2`, exécuté via `scripts/antw.cmd` ; aucun Ant 1.9 installé). **Statut : RESOLVED.**
+Le choix Maven Wrapper et Tomcat embarqué est approuvé par l’[ADR-002](../adr/ADR-002-standalone-maven.md).
+
+### Q2 — MySQL et Connector/J
+
+MySQL Community Server 26.10.0 et Connector/J 26.10.0 sont les versions validées.
 
 ### Q3 — États `CONFIRMEE` / `EXPIREE`, délai de 7 jours et portée de l'annulation (`RG18`, `RG22`, `RG23`, `F3.6`)
 - **Ambiguïté :** `RG18` ne cite pas `CONFIRMEE` ni `EXPIREE`, alors que `RG22` impose une confirmation sous 7 jours (lorsque plusieurs candidatures sont `ACCEPTEE`) et parle d'expiration, et `F3.6` indique que la confirmation d'une offre annule automatiquement les autres (`ANNULEE`). De plus, `RG23` autorise 1 stage confirmé par type et par année universitaire.
@@ -84,7 +81,7 @@
 - **Décision approuvée en Phase 5.** Un coordinateur désigné par configuration peut clôturer l’année commune pour toutes les filières. Les pondérations PFE et le créneau sont figés à la planification.
 
 ### Q12 — SMTP, modèles PDF (convention/PV) et pièces jointes (`RG30`, `RG43`, `RG44`)
-- **Recommandation :** Pattern Outbox persisté en base (`notification_outbox`) pour découpler les transactions métier de l'envoi SMTP (avec serveur SMTP local de test type Mailpit/mock en dev) ; gabarit institutionnel ENSA Khouribga pour le PDF OpenPDF tant qu'aucun modèle Word/PDF officiel n'est fourni.
+- **Recommandation :** Pattern Outbox persisté en base (`notification_outbox`) pour découpler les transactions métier de l'envoi SMTP (avec serveur SMTP local de test type Mailpit/mock en dev) ; gabarit institutionnel ENSA Khouribga pour le PDF PDFBox tant qu'aucun modèle Word/PDF officiel n'est fourni.
 - **Décision approuvée.** Outbox transactionnelle et SMTP local pour la recette. Le modèle PDF officiel s’applique s’il est fourni. Le modèle provisoire de démonstration est identifié dans le PDF. PDFBox 3.0.7 existant est réutilisé pour la génération.
 
 ### Q13 — Initialisation du premier coordinateur et des référentiels (`F1.3`, `RG2`, `RG4`)

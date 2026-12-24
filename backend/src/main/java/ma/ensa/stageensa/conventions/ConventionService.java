@@ -1,6 +1,5 @@
 package ma.ensa.stageensa.conventions;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import ma.ensa.stageensa.accounts.*;

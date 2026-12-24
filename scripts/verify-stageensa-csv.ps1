@@ -1,7 +1,7 @@
 #Requires -Version 7
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidatePattern('^http://127\.0\.0\.1:\d+/stageensa$')][string]$Base,
+    [Parameter(Mandatory)][ValidatePattern('^http://127\.0\.0\.1:\d+(?:/stageensa)?$')][string]$Base,
     [Parameter(Mandatory)][string]$Mysql,
     [Parameter(Mandatory)][string]$ClientOptions,
     [Parameter(Mandatory)][pscredential[]]$Coordinators,

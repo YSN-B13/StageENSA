@@ -1,9 +1,5 @@
 **
 !pom.xml
-!mvnw
-!.mvn/
-!.mvn/wrapper/
-!.mvn/wrapper/maven-wrapper.properties
 !backend/
 !backend/src/
 !backend/src/main/
@@ -25,3 +21,10 @@ frontend/dist
 frontend/test
 backend/src/test
 backend/src/main/resources/**/*.local.properties
+**/.env
+**/.env.*
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.jks

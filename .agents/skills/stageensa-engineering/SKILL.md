@@ -11,7 +11,7 @@ description: Workflow d'ingénierie StageENSA adapté de PStack pour Codex (comp
 
 1. Lire dans l'ordre : `AGENTS.md`, `Projet_JEE_StageENSA.pdf`, `PRD.md`, `PRODUCT_VISION.md`, puis les ADR/UML/rapports existants.
 2. Ne jamais dépasser la phase autorisée par l'utilisateur.
-3. Aucune utilisation de Maven (`mvn`, `mvnw`) ou Gradle ; build backend via Apache Ant et manifeste `dependencies.lock.tsv`.
+3. Construire le backend et le frontend avec le Maven Wrapper du dépôt. Utiliser le BOM Spring Boot et le lockfile npm.
 4. Aucune invention de règle métier pour les ambiguïtés Q1–Q14 : proposer des options argumentées et attendre validation.
 
 ## Les 7 étapes du workflow
@@ -38,7 +38,7 @@ description: Workflow d'ingénierie StageENSA adapté de PStack pour Codex (comp
 - Remplacer toute vérification automatique Cursor absente par une revue explicite et des tests déterministes.
 
 ### 6. Prouver (`create-verification-skill`)
-- Exécuter les commandes réelles (`ant verify`, tests unitaires, tests d'intégration MySQL, build frontend, déploiement WildFly si applicable).
+- Exécuter les commandes réelles (`mvnw clean verify`, profil `mysql-integration`, vérifications frontend et Docker Compose selon le périmètre).
 - Distinguer strictement **PASS**, **FAIL**, **BLOCKED** et **PENDING**. Ne jamais simuler un résultat.
 
 ### 7. Documenter (`show-me-your-work`, `technical-writing`)

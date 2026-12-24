@@ -1,8 +1,8 @@
 #Requires -Version 7
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidatePattern('^http://127\.0\.0\.1:[0-9]+/stageensa$')][string]$InstanceA,
-    [Parameter(Mandatory)][ValidatePattern('^http://127\.0\.0\.1:[0-9]+/stageensa$')][string]$InstanceB,
+    [Parameter(Mandatory)][ValidatePattern('^http://127\.0\.0\.1:[0-9]+(?:/stageensa)?$')][string]$InstanceA,
+    [Parameter(Mandatory)][ValidatePattern('^http://127\.0\.0\.1:[0-9]+(?:/stageensa)?$')][string]$InstanceB,
     [Parameter(Mandatory)][PSCredential]$Coordinator,
     [Parameter(Mandatory)][ValidateRange(1,[long]::MaxValue)][long]$FiliereId,
     [Parameter(Mandatory)][ValidateRange(1,[long]::MaxValue)][long]$AcademicYearId

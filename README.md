@@ -1,8 +1,8 @@
 # StageENSA 1.0.0
 
-StageENSA gère les stages et PFE de l’ENSA Khouribga. L’interface React et l’API `/api/v1` sont servies par le JAR Spring Boot. La recette de migration est suivie dans le [rapport d’architecture](docs/reports/ARCHITECTURE_MIGRATION_REPORT.md). La référence du WAR WildFly est `950339e`.
+StageENSA gère les stages et PFE de l’ENSA Khouribga. Le JAR Spring Boot sert l’interface React et l’API `/api/v1` avec Tomcat embarqué. Flyway versionne le schéma MySQL. Utiliser Docker Compose pour démarrer les services ensemble, ou Maven Wrapper pour produire `target/stageensa.jar` depuis les sources.
 
-Le package 1.0.0 fournit le JAR livré et les sources applicatives du commit `7088f3d`. Le JAR conserve la version Maven interne `1.0.0-SNAPSHOT` du candidat vérifié. Décompresser le package, puis exécuter les commandes depuis le répertoire `StageENSA-1.0.0`.
+Les résultats de validation du dépôt et l’empreinte du JAR figurent dans le [rapport de nettoyage](CLEANUP_REPORT.md). L’[ADR-002](docs/adr/ADR-002-standalone-maven.md) consigne la décision d’architecture.
 
 ## 1. Docker Compose
 
@@ -13,13 +13,13 @@ docker compose up --build -d --wait
 docker compose ps
 ```
 
-Ouvrir [StageENSA](http://localhost:8080/) et vérifier la disponibilité sur [Actuator](http://localhost:8080/actuator/health). Pour diagnostiquer le démarrage, utiliser `docker compose logs -f app`. Compose conserve MySQL dans `mysql-data` et les PDF dans `stageensa-documents`. La commande `docker compose down -v` efface ces deux volumes. Utiliser `docker compose down` pour un arrêt normal.
+Ouvrir [StageENSA](http://localhost:8080/) et vérifier la disponibilité sur [Actuator](http://localhost:8080/actuator/health). Pour diagnostiquer le démarrage, utiliser `docker compose logs -f app`. Compose conserve MySQL dans `mysql-data` et les PDF dans `stageensa-documents`. Utiliser `docker compose down` pour arrêter les conteneurs en conservant leurs volumes.
 
-Pour la démo, régler `STAGEENSA_MAIL_ENABLED=true` dans `.env`, puis lancer `docker compose --profile demo up --build -d`. Mailpit réceptionne les e-mails de test sur le réseau Compose. Sa boîte est consultable sur [Mailpit](http://localhost:8025/).
+Pour la démo, régler `STAGEENSA_MAIL_ENABLED=true` dans `.env`, puis lancer `docker compose --profile demo up --build -d --wait`. Mailpit réceptionne les e-mails de test sur le réseau Compose. Sa boîte est consultable sur [Mailpit](http://localhost:8025/).
 
 ## 2. JAR autonome
 
-Utiliser Java 25 et MySQL 26.10.0. Créer une base vierge avec `CREATE DATABASE stageensa CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;` et un compte dédié doté des droits sur ce schéma. Flyway applique les huit scripts au démarrage. Hibernate valide ensuite le schéma. Renseigner les variables dans l’environnement du processus ou passer un fichier Spring externe avec `--spring.config.additional-location=file:./config/runtime.properties`.
+Utiliser Java 25 et MySQL 26.10.0. Créer une base vierge avec `CREATE DATABASE stageensa CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;` et un compte dédié doté des droits sur ce schéma. Flyway applique les huit scripts au démarrage. Hibernate valide ensuite le schéma. Renseigner les variables dans l’environnement du processus ou copier `config/stageensa-local.properties.example` vers `config/stageensa-local.properties` puis charger ce fichier privé avec `--spring.config.additional-location=file:./config/stageensa-local.properties`.
 
 | Variable | Valeur attendue |
 |---|---|
@@ -70,6 +70,6 @@ Le proxy Vite transmet `/api` au port 8080. Ajuster `STAGEENSA_VITE_BACKEND` et 
 
 Pour les tests MySQL, fournir une base vierge dédiée nommée `stageensa_test` et renseigner `STAGEENSA_TEST_DB_URL`, `STAGEENSA_TEST_DB_USER` et `STAGEENSA_TEST_DB_PASSWORD`. Flyway crée son schéma. Sur l’instance isolée, le compte de test doit pouvoir lire `performance_schema.data_lock_waits`, `performance_schema.data_locks` et `performance_schema.threads` pour observer les verrous. Les rapports Java se trouvent dans `target/surefire-reports` et `target/failsafe-reports`.
 
-Le scénario navigateur `node scripts/verify-stageensa-ui.cjs` utilise quatre comptes fictifs, un PDF de test et la variable `STAGEENSA_RECETTE_URL`. Voir les variables attendues dans le script et les données de recette dans le [scénario de démonstration](docs/DEMO_SCENARIO.md).
+Le scénario navigateur `node scripts/verify-stageensa-ui.cjs` utilise quatre comptes fictifs, un PDF de test et la variable `STAGEENSA_RECETTE_URL`. Il écrit ses captures dans `output/playwright/recette` par défaut. Voir les variables du script et les données de recette dans le [scénario de démonstration](docs/DEMO_SCENARIO.md).
 
 Les résultats de livraison, les exigences académiques et les preuves de robustesse sont consignés dans le [rapport de recette finale](docs/reports/FINAL_ACCEPTANCE_REPORT.md). L’empreinte du JAR assemblé se vérifie avec `Get-FileHash target/stageensa.jar` sous Windows et `shasum -a 256 target/stageensa.jar` sous Linux ou macOS.

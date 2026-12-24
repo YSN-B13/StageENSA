@@ -25,7 +25,7 @@ Le WAR candidat fonctionne sur les instances WildFly de recette 8800 et 8900. El
 | Clôture planifiée | Offre 1 arrivée à échéance clôturée, offre 2 encore publiée et une seule entrée d’outbox après un cycle supplémentaire. Les deux processus étaient actifs sur MySQL. La simultanéité de sélection de l’offre par les deux jobs n’a pas été forcée. |
 | Restauration de l’instantané Phase 6 | 60 comptes, 9 conventions, 157 empreintes et 157 chemins de documents vérifiés. Les deux paires de PV restaurées ont gardé leurs notes de 14,40 et 14,80. |
 | Nouvel instantané RC1 | 35 tables comparées après restauration dans `stageensa_rc_copyverify`, 168 PDF identiques et 168 références résolues. Les quatre versions de PV ont été retrouvées avec leurs notes et leurs empreintes. |
-| Analyse de dépendances | `npm audit` a signalé zéro avis. OSV a répondu pour les 76 coordonnées Java. Quatre avis ont été évalués dans le [backlog](../planning/TECHNICAL_BACKLOG.md). |
+| Analyse de dépendances | `npm audit` a signalé zéro avis. OSV a répondu pour les 76 coordonnées Java. Quatre avis ont été évalués dans le [backlog](../archive/TECHNICAL_BACKLOG.md). |
 
 Les commandes finales `scripts\antw.cmd verify test-mysql`, `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd test`, `npm.cmd run build -- --configLoader runner`, `npm.cmd audit` et `node scripts/verify-stageensa-ui.cjs` ont réussi. La vérification Ant finale a utilisé les propriétés `build.dir` et `dist.dir` pour reconstruire dans des répertoires isolés. Les 295 fichiers internes du WAR reconstruit sont identiques à ceux du candidat déployé.
 

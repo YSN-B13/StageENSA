@@ -1,7 +1,8 @@
-# Modèle de données logique (MySQL 26.10.0) — StageENSA (Phase 1 — Provisoire)
+# Modèle de données logique (MySQL 26.10.0) — StageENSA
 
-> **Statut :** Provisoire (à réconcilier avec le diagramme de classes `D2` d'Aya avant création des tables en Phase 2).  
-> **SGBD :** MySQL `26.10.0`, moteur `InnoDB`, encodage `utf8mb4` / `utf8mb4_unicode_ci`. Aucune table métier n'est créée en Phase 1.
+> MySQL 26.10.0, moteur InnoDB, encodage `utf8mb4` et collation `utf8mb4_unicode_ci`. Les migrations versionnées dans `backend/src/main/resources/db/migration/` font foi pour le schéma physique. Flyway les applique sur une base vierge. Hibernate valide le résultat. Le modèle logique ci-dessous documente la conception.
+>
+> Pour une base v7 existante, appliquer le [contrôle et le baseline explicite](../../README.md#reprise-dune-base-v7) sur une copie avec son répertoire de documents.
 
 ## 1. Conventions et stratégie globale
 
@@ -53,7 +54,7 @@
 25. **`soutenance`** : une ligne par rapport final, avec salle, début, fin, poids du jury et seuil d’admission. Index sur la salle et l’intervalle.
 26. **`membre_jury`** : clé composée `(soutenance_id, enseignant_id)`, fonction unique par soutenance, note décimale sur 20 et date de saisie.
 27. **`proces_verbal`** : clé composée `(soutenance_id, version)`, auteur et date de validation, notes, décision et PDF conservé en base.
-28. **`demande_correction_note`** : juré, auteur, version du PV concernée, ancienne et nouvelle notes, motif, décision et décideur. États `A_TRAITER`, `APPROUVEE` et `REFUSEE`. Le [DDL Phase 5](../../database/schema-v5.sql) fait référence.
+28. **`demande_correction_note`** : juré, auteur, version du PV concernée, ancienne et nouvelle notes, motif, décision et décideur. États `A_TRAITER`, `APPROUVEE` et `REFUSEE`. Le [DDL Phase 5](../../backend/src/main/resources/db/migration/V5__schema.sql) fait référence.
 
 ### Module 7 — Transversal (Notifications, Audit, Paramètres)
 28. **`notification`** : `id` PK, `destinataire_compte_id BIGINT UNSIGNED NOT NULL FK -> compte(id)`, `type_evenement VARCHAR(50) NOT NULL`, `titre VARCHAR(180) NOT NULL`, `message TEXT NOT NULL`, `lu BOOLEAN NOT NULL DEFAULT FALSE`, `created_at DATETIME(6) NOT NULL`. Index `(destinataire_compte_id, lu, created_at)`.

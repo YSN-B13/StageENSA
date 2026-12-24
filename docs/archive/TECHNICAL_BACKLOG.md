@@ -4,7 +4,7 @@
 
 Les jobs d’expiration, d’alerte de signature et de rappel de rapport reprennent le verrou de l’année avant de créer une notification ou de muter une candidature. Les paramètres de mention sont livrés par la migration v7. La recette complète RG48, RG46 et les autres exigences encore ouvertes restent suivies dans le [rapport de préparation à la livraison](../reports/FINAL_RELEASE_REPORT.md).
 
-Le job de clôture traite les offres complètes. La course entre deux jobs est vérifiée sur WildFly. Le [rapport de préparation à la livraison](../reports/FINAL_RELEASE_REPORT.md) détaille les exigences ouvertes et leurs preuves manquantes.
+Le job de clôture traite les offres complètes. La course entre deux jobs est vérifiée sur le runtime historique v7. Le [rapport de préparation à la livraison](../reports/FINAL_RELEASE_REPORT.md) détaille les exigences ouvertes et leurs preuves manquantes.
 
 ## Mise à jour Phase 6.1
 

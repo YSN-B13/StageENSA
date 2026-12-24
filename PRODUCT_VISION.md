@@ -53,7 +53,7 @@ Les cibles suivantes sont des critères proposés, non des résultats mesurés :
 | Couverture métier | 48 règles tracées vers conception, code et tests |
 | Sécurité | Aucun accès inter-utilisateur ou inter-filière non autorisé dans les tests |
 | Intégrité | Aucun dépassement de capacité ni conflit de soutenance dans les tests concurrents |
-| Reproductibilité | Installation et build documentés, sans Maven |
+| Reproductibilité | Installation reproductible par JAR autonome ou Docker Compose, build par Maven Wrapper |
 | Démonstration | Au moins 30 étudiants, 10 entreprises, 25 offres, 60 candidatures (exigence du PDF) |
 | Taux de placement | Étudiants distincts avec convention SIGNEE / étudiants de la filière, par année (RG47) ; aucune cible opérationnelle inventée |
 
@@ -68,7 +68,7 @@ Les cibles suivantes sont des critères proposés, non des résultats mesurés :
 
 ## 8. Orientation technique
 
-Le PDF impose Spring Boot et des sources frontend Angular ou React (p.9–10). L'environnement déclaré est Java 25, Ant 1.9, Eclipse 2026-09, WildFly 41.0.1.Final et MySQL « 26.10.0 ». Aucun Maven ne doit être utilisé. Le PRD propose React et Spring Boot 3.5 avec Ant et JAR locaux, sous réserve d'un prototype de compatibilité. WildFly est un objectif de déploiement à vérifier, pas une compatibilité acquise. Une variante Jakarta EE native nécessite l'accord du professeur.
+Le PDF demande Spring Boot et des sources frontend Angular ou React (p. 9–10). L’ADR-002 retient Java 25, Spring Boot 3.5 avec Tomcat embarqué, React et MySQL. Maven Wrapper construit le JAR exécutable. Flyway installe et versionne le schéma. Docker Compose regroupe l’application et ses services.
 
 ## 9. Organisation et jalons
 
@@ -78,4 +78,4 @@ Le binôme valide les décisions ensemble. OpenAI Codex est un assistant de dév
 
 ## 10. Décisions ouvertes
 
-Voir le registre des questions du PRD : autorisation d'Ant et du déploiement WildFly, interprétation des transitions manquantes, périmètre inter-filières, paramètres de notes, SMTP et modèle de convention. Aucune de ces décisions n'est présentée comme approuvée.
+Voir le registre des questions du PRD : interprétation des transitions manquantes, périmètre inter-filières, paramètres de notes, SMTP et modèle de convention. Les statuts et décisions applicables figurent dans le registre.
