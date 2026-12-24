@@ -9,6 +9,8 @@ import { ConventionsPage } from './conventions'
 import { DefensesPage } from './defenses'
 import { CompanyDashboard, CoordinatorDashboard, ParametersPage, StudentDashboard, TeacherDashboard } from './dashboards'
 import './style.css'
+import ensaLogo from './assets/ensa.png'
+import usmsLogo from './assets/usms.png'
 
 const roles: Record<Role, string> = {
   ETUDIANT: 'Étudiant', ENTREPRISE: 'Entreprise', ENSEIGNANT: 'Enseignant', COORDINATEUR: 'Coordinateur',
@@ -36,6 +38,7 @@ function Credentials({ login = false }: { login?: boolean }) {
 }
 
 function PublicPage({ route, onLogin }: { route: string; onLogin: (profile: Profile) => void }) {
+  const [parcours, setParcours] = useState(false)
   const student = route === 'inscription-etudiant'
   const company = route === 'inscription-entreprise'
   const login = !student && !company
@@ -56,12 +59,53 @@ function PublicPage({ route, onLogin }: { route: string; onLogin: (profile: Prof
     void action.run(() => api(student ? '/auth/register/student' : '/auth/register/company', 'POST', data),
       company ? 'Compte créé. Vous pouvez vous connecter et suivre sa validation.' : 'Compte créé. Vous pouvez vous connecter.')
   }
-  return <div className="public-shell">
-    <header className="public-header"><Brand /><a href="#connexion">Se connecter</a></header>
-    <main className="public-content">
-      <aside className="intro"><p>ENSA Khouribga</p><h1>Votre espace de gestion des stages.</h1>
-        <p>Étudiants, entreprises, enseignants et coordinateurs accèdent à leur espace StageENSA.</p></aside>
-      <section className="card">
+  return <div className={login ? 'public-shell ligne un-ecran' : 'public-shell ligne'} onMouseMove={event => {
+    const root = event.currentTarget
+    root.style.setProperty('--px', String(event.clientX / window.innerWidth - .5))
+    root.style.setProperty('--py', String(event.clientY / window.innerHeight - .5))
+    const card = (event.target as HTMLElement).closest<HTMLElement>('article, .ticket')
+    if (!card) return
+    const box = card.getBoundingClientRect()
+    card.style.setProperty('--x', `${event.clientX - box.left}px`)
+    card.style.setProperty('--y', `${event.clientY - box.top}px`)
+  }}>
+    <header className="public-header"><Brand />
+      <nav aria-label="Présentation">
+        <button type="button" aria-pressed={!parcours} onClick={() => setParcours(false)}>Accueil</button>
+        <button type="button" aria-pressed={parcours} onClick={() => setParcours(true)}>Comment ça marche</button>
+      </nav>
+      <a className="button" href="#connexion" onClick={() => setParcours(false)}>Connexion</a></header>
+    {parcours && login ? <main className="l-parcours">
+    <section className="l-stations"><h2>Quatre stations, un seul trajet</h2>
+      <ol>
+        <li><span className="station"><Icon name="candidatures" /></span><h3>Candidature</h3><p>Consultez les offres et postulez.</p></li>
+        <li><span className="station"><Icon name="conventions" /></span><h3>Convention</h3><p>Déposez-la et suivez sa validation.</p></li>
+        <li><span className="station"><Icon name="suivi" /></span><h3>Suivi</h3><p>Gardez le fil de votre stage.</p></li>
+        <li><span className="station"><Icon name="soutenances" /></span><h3>Soutenance</h3><p>Retrouvez la date de votre passage.</p></li>
+      </ol>
+    </section>
+    <section className="l-riders"><h2>Qui voyage sur la ligne ?</h2>
+      <div>
+        <article><h3>Étudiants</h3><p>Trouver un stage et le mener jusqu’à la soutenance.</p></article>
+        <article><h3>Entreprises et tuteurs</h3><p>Publier des offres et accompagner les stagiaires.</p></article>
+        <article><h3>Enseignants</h3><p>Encadrer les étudiants et suivre leurs stages.</p></article>
+        <article><h3>Administration</h3><p>Piloter les conventions et le planning.</p></article>
+      </div>
+    </section>
+    <footer className="l-footer"><Brand />
+      <p>Gestion des stages, ENSA Khouribga, Université Sultan Moulay Slimane</p>
+      <nav aria-label="Accès"><a href="#connexion">Connexion</a><a href="#inscription-etudiant">Inscription étudiant</a><a href="#inscription-entreprise">Inscription entreprise</a></nav>
+    </footer>
+    </main> : <main className="l-hero">
+      <div className="l-intro">
+        <h1>Votre stage a sa ligne. <em>Suivez-la.</em></h1>
+        <p>De la candidature à la soutenance, chaque étape au même endroit.</p>
+        <div className="l-actions">
+          <button type="button" className="l-cta" onClick={() => document.querySelector<HTMLInputElement>('input[name="email"]')?.focus()}>Se connecter pour voir les offres</button>
+          {login && <button type="button" className="l-ghost" onClick={() => setParcours(true)}>Découvrir le parcours</button>}
+        </div>
+      </div>
+      <section className="card ticket">
         <h2>{student ? 'Inscription étudiant' : company ? 'Inscription entreprise' : 'Connexion'}</h2>
         <form onSubmit={submit}>
           <Credentials login={login} />
@@ -92,12 +136,36 @@ function PublicPage({ route, onLogin }: { route: string; onLogin: (profile: Prof
           <a href="#inscription-etudiant">Inscription étudiant</a><a href="#inscription-entreprise">Inscription entreprise</a>
         </nav>}
       </section>
-    </main>
+      <svg className="l-orb" viewBox="0 0 220 180" aria-hidden="true">
+        <path fill="#0b1433" d="M58 84v44c0 16 24 28 52 28s52-12 52-28V84l-52 24z" />
+        <path fill="#14213d" d="M58 84v36c0 16 24 28 52 28s52-12 52-28V84l-52 24z" />
+        <path fill="#0b1433" d="M10 62v10l100 46 100-46V62l-100 40z" />
+        <path fill="#263a6b" stroke="#fff" strokeWidth="3" strokeLinejoin="round" d="M110 16l100 46-100 46L10 62z" />
+        <g fill="none" stroke="#ffc53d" strokeWidth="6" strokeLinecap="round"><path d="M110 62L178 80V128" /></g>
+        <circle cx="110" cy="62" r="9" fill="#ff5a36" />
+        <path fill="#ffc53d" d="M170 124h16l7 34h-30z" />
+      </svg>
+      <svg className="l-map" viewBox="0 0 1200 130" aria-hidden="true">
+        <path className="rail" pathLength="1" d="M-10 100H220L290 30H520L590 100H850L920 30H1210" />
+        {[[120, 100], [405, 30], [720, 100], [1060, 30]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="17" />)}
+        <circle className="train" r="11" />
+      </svg>
+    </main>}
   </div>
 }
 
+const paths: Record<string, string> = {
+  accueil: 'M3 11l9-8 9 8M5 10v10h14V10', profil: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6',
+  notifications: 'M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4', offres: 'M3 8h18v12H3zM8 8V4h8v4',
+  candidatures: 'M4 4h16v16H4zM8 12l3 3 5-6', conventions: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7',
+  suivi: 'M4 20V4M4 20h16M7 15l4-5 3 3 5-7', soutenances: 'M3 5h18v11H3zM12 16v5M8 21h8',
+}
+function Icon({ name }: { name: string }) {
+  return <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name] || paths.profil} /></svg>
+}
+
 function Brand() {
-  return <a className="brand" href="#accueil"><span aria-hidden="true">SE</span>StageENSA</a>
+  return <a className="brand" href="#accueil"><img src={ensaLogo} alt="ENSA Khouribga" /><img src={usmsLogo} alt="Université Sultan Moulay Slimane" /><strong>StageENSA</strong></a>
 }
 
 function ProfilePage({ profile, update }: { profile: Profile; update: (value: Profile) => void }) {
@@ -342,7 +410,7 @@ function Workspace({ profile, route, update, onLogout }: {
           return links.length ? <section className="nav-group" key={group.label} aria-label={group.label}>
             <span aria-hidden="true">{group.label}</span>
             {links.map(([key,label]) => <a href={`#${key}`} key={key} onClick={() => setMenuOpen(false)}
-              aria-current={current[0] === key ? 'page' : undefined}>{label}</a>)}
+              aria-current={current[0] === key ? 'page' : undefined}><Icon name={key} />{label}</a>)}
           </section> : null
         })}
       </nav>
@@ -350,6 +418,7 @@ function Workspace({ profile, route, update, onLogout }: {
     </aside>
     <div className="workspace-body">
       <header className="workspace-header">
+        <strong className="topbar-title">{current[1]}</strong>
         <div className="actions"><a className="header-notice" href="#notifications">
           Notifications{Boolean(count) && <span className="badge notice-count" aria-hidden="true">{count}</span>}
           </a><span className="visually-hidden" role="status">{count === undefined ? '' :
