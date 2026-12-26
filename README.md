@@ -73,3 +73,46 @@ Pour les tests MySQL, fournir une base vierge dédiée nommée `stageensa_test` 
 Le scénario navigateur `node scripts/verify-stageensa-ui.cjs` utilise quatre comptes fictifs, un PDF de test et la variable `STAGEENSA_RECETTE_URL`. Il écrit ses captures dans `output/playwright/recette` par défaut. Voir les variables du script et les données de recette dans le [scénario de démonstration](docs/DEMO_SCENARIO.md).
 
 Les résultats de livraison, les exigences académiques et les preuves de robustesse sont consignés dans le [rapport de recette finale](docs/reports/FINAL_ACCEPTANCE_REPORT.md). L’empreinte du JAR assemblé se vérifie avec `Get-FileHash target/stageensa.jar` sous Windows et `shasum -a 256 target/stageensa.jar` sous Linux ou macOS.
+
+## 4. Données de démonstration reproductibles
+
+Le jeu de la Phase 8.0 couvre IID et GI, une année active et une année archivée. Les identifiants fictifs et les parcours figurent dans [DEMO_ACCOUNTS.md](DEMO_ACCOUNTS.md). Les états sont construits par les services métier, à partir d’un calendrier fixé au 26 décembre 2026. Les tâches planifiées reprennent au démarrage normal de l’application et traitent les échéances selon l’horloge réelle.
+
+Utiliser un JDK 25 et un JAR construit depuis les sources. Créer un schéma vierge nommé `stageensa_demo` et préparer un répertoire documentaire neuf. Le lanceur accepte aussi `stageensa_dev` sur `127.0.0.1:3306` pour une réinitialisation locale explicitement autorisée. Il vérifie le schéma, l’UUID du serveur et le stockage avant de lancer Flyway. Il refuse un schéma ou un dossier déjà peuplé et ne supprime aucun fichier ni aucune base. Le seed ne fait partie ni du JAR livré ni du démarrage normal.
+
+| Variable du seed | Valeur pour une exécution locale |
+|---|---|
+| `STAGEENSA_DEMO_DB_URL` | `jdbc:mysql://127.0.0.1:3306/stageensa_demo` |
+| `STAGEENSA_DEMO_SERVER_UUID` | Résultat de `SELECT @@server_uuid;` sur l’instance choisie. |
+| `STAGEENSA_DEMO_DB_USER`, `STAGEENSA_DEMO_DB_PASSWORD` | Identifiants MySQL du schéma dédié. Les fournir dans un environnement privé. |
+| `STAGEENSA_DEMO_DOCUMENTS` | Répertoire privé vide à réutiliser ensuite comme `STAGEENSA_UPLOAD_DIR`. |
+
+Depuis la racine du dépôt, sous PowerShell ou un shell POSIX, exécuter ces commandes avec les variables ci-dessus.
+
+```sh
+java scripts/demo/Launch.java target/stageensa.jar --charger-donnees-fictives
+java scripts/demo/Launch.java target/stageensa.jar --verifier-donnees-fictives
+```
+
+Le premier mode applique les migrations, crée le jeu fictif, génère les PDF et vérifie le résultat. Le second mode contrôle les données et les PDF existants en lecture seule. Les contenus et scénarios sont déterministes. Les sels BCrypt et les noms techniques des pièces jointes sont générés par l’application à chaque exécution. Après un échec de chargement, créer une nouvelle cible de démonstration vierge pour rejouer le seed.
+
+Pour démarrer l’application, utiliser le même schéma et le même dossier documentaire avec les variables du JAR autonome. Garder `STAGEENSA_MAIL_ENABLED=false` et `STAGEENSA_BOOTSTRAP_ENABLED=false`. Dans la base locale réinitialisée, le dossier actif est `stageensa-uploads/`. Le contrôle navigateur des quatre rôles se lance avec `node scripts/demo/check-dashboards.cjs`, après installation des dépendances frontend. Renseigner `STAGEENSA_RECETTE_URL=http://127.0.0.1:8080/` et, si nécessaire, `BROWSER_EXECUTABLE` avec le chemin vers Chrome ou Edge.
+
+### Avec Docker Compose
+
+Utiliser un projet Docker distinct nommé `stageensa-demo` et un fichier privé `private/demo-compose.env` copié depuis `.env.example`. Y définir `MYSQL_DATABASE=stageensa_demo`, des identifiants dédiés et un port HTTP libre. Garder le bootstrap et la messagerie désactivés.
+
+```sh
+docker compose -p stageensa-demo --env-file private/demo-compose.env up -d --wait mysql
+docker compose -p stageensa-demo --env-file private/demo-compose.env create --build app
+```
+
+Préparer un second fichier privé `private/demo-seed.env` avec les cinq variables du seed, l’URL `jdbc:mysql://mysql:3306/stageensa_demo` et `STAGEENSA_DEMO_DOCUMENTS=/var/lib/stageensa/documents`. Obtenir l’UUID avec `docker compose -p stageensa-demo --env-file private/demo-compose.env exec mysql mysql -u <compte-dédié> -p -N -e "SELECT @@server_uuid"`. Utiliser le JAR de la même version que l’image `app`.
+
+Exemple PowerShell depuis la racine du dépôt.
+
+```powershell
+$demoApp = docker compose -p stageensa-demo --env-file private/demo-compose.env ps -a -q app
+docker run --rm --network stageensa-demo_private --user 10001:10001 --volumes-from $demoApp --env-file private/demo-seed.env --mount "type=bind,src=$($PWD.Path),dst=/work,readonly" -w /work eclipse-temurin:25-jdk java scripts/demo/Launch.java target/stageensa.jar --charger-donnees-fictives
+docker compose -p stageensa-demo --env-file private/demo-compose.env up -d --wait app
+```
