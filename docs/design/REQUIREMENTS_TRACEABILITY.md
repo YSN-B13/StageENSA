@@ -4,6 +4,12 @@ Le [rapport de recette finale](../reports/FINAL_ACCEPTANCE_REPORT.md) consigne l
 
 > **Sources** — `Projet_JEE_StageENSA.pdf` (pp. 4–8), `PRD.md` (§3–4) et décisions approuvées.
 
+## Recette Phase 8.1
+
+La [matrice de recette Phase 8.1](../reports/PHASE_08_01_HARD_TESTING_REPORT.md#matrice-des-84-exigences) attribue un statut courant à chacune des 36 fonctionnalités et des 48 règles. Elle cite les tests et les contrôles rejoués, les scénarios partiels et la décision NO-GO. Les résultats des phases antérieures ci-dessous servent d’historique.
+
+La régression `AccountsIntegrationTest.conflictingCompanyAccountDecisionsKeepOneAuditAndNotification` complète F1.6, RG3 et RG45. Elle force deux décisions opposées sur le même compte entreprise, puis vérifie les réponses HTTP, l’état, l’historique et l’outbox en MySQL.
+
 ## Résultats de vérification Phases 6 et 6.1
 
 Le candidat v7 vérifie les courses MySQL entre archivage et expiration ou rappels. Les seuils de mention RG46 sont configurables et figés à la validation de la convention. Le rapport v7 conserve les résultats historiques et les contrôles de robustesse complémentaires. [Rapport de préparation à la livraison](../reports/FINAL_RELEASE_REPORT.md)

@@ -18,6 +18,8 @@ import java.io.ByteArrayOutputStream;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import ma.ensa.stageensa.accounts.*;
 import ma.ensa.stageensa.common.ClockProvider;
 import ma.ensa.stageensa.referentials.*;
@@ -28,10 +30,12 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockMultipartFile;
@@ -61,6 +65,7 @@ class AccountsIntegrationTest {
     @Autowired private PasswordEncoder passwords;
     @Autowired private PlatformTransactionManager transactions;
     @Autowired private ClockProvider clock;
+    @Autowired private JdbcTemplate jdbc;
     private MockMvc mvc;
     private Filiere filiere;
     private Filiere otherFiliere;
@@ -255,6 +260,72 @@ class AccountsIntegrationTest {
         assertTrue(audit.findValuesAsText("decision").contains("REFUS_ENTREPRISE"));
     }
 
+    @Test
+    @EnabledIfSystemProperty(named = "stageensa.mysql.integration", matches = "true")
+    void conflictingCompanyAccountDecisionsKeepOneAuditAndNotification() throws Exception {
+        String email = token() + "@example.test";
+        var registration = send(post(API + "/auth/register/company"), new MockHttpSession(),
+                Map.of("email", email, "password", PASSWORD, "nom", "El Amrani", "prenom", "Mouna",
+                       "raisonSociale", "Atlas Dossier", "secteur", "Industrie", "ville", "Rabat",
+                       "responsableNom", "Mouna El Amrani"));
+        assertEquals(201, registration.getResponse().getStatus());
+        var dto = json(registration);
+        long companyId = dto.path("entrepriseId").asLong();
+        long accountId = dto.path("compteId").asLong();
+        var approveSession = coordinator();
+        var rejectSession = coordinator(otherFiliere);
+        String path = API + "/accounts/" + accountId;
+        try (var workers = Executors.newVirtualThreadPerTaskExecutor();
+                var connection = jdbc.getDataSource().getConnection();
+                var statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            long blockingConnection;
+            try (var result = statement.executeQuery("select connection_id()")) {
+                assertTrue(result.next());
+                blockingConnection = result.getLong(1);
+            }
+            try (var lock = connection.prepareStatement("select id from entreprise where id=? for update")) {
+                lock.setLong(1, companyId);
+                try (var result = lock.executeQuery()) {
+                    assertTrue(result.next());
+                }
+            }
+            var approve = workers.submit(() -> send(post(path + "/approve"), approveSession, null).getResponse().getStatus());
+            var reject = workers.submit(() -> send(post(path + "/reject"), rejectSession,
+                    Map.of("motif", "Dossier incomplet")).getResponse().getStatus());
+            try {
+                int waiting = 0;
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
+                while (waiting < 2 && System.nanoTime() < deadline) {
+                    waiting = jdbc.queryForObject("""
+                            select count(distinct w.requesting_thread_id)
+                            from performance_schema.data_lock_waits w
+                            join performance_schema.threads t on t.thread_id=w.blocking_thread_id
+                            join performance_schema.data_locks l on l.engine_lock_id=w.requesting_engine_lock_id
+                            where t.processlist_id=? and l.object_schema=database() and l.object_name='entreprise'
+                            """, Integer.class, blockingConnection);
+                    if (waiting < 2) Thread.sleep(25);
+                }
+                assertEquals(2, waiting, "Les deux décisions doivent être en attente sur la même entreprise");
+            } finally {
+                connection.rollback();
+            }
+            int approved = approve.get(10, TimeUnit.SECONDS);
+            int rejected = reject.get(10, TimeUnit.SECONDS);
+            assertEquals(200, Math.min(approved, rejected));
+            assertEquals(409, Math.max(approved, rejected));
+            assertEquals(approved == 200 ? "VALIDEE" : "REFUSEE",
+                    jdbc.queryForObject("select statut_validation from entreprise where id=?", String.class, companyId));
+            assertEquals(1, jdbc.queryForObject("""
+                    select count(*) from historique_validation where entite_type='ENTREPRISE' and entite_id=?
+                    """, Integer.class, companyId));
+            assertEquals(1, jdbc.queryForObject(
+                    "select count(*) from notification where destinataire_compte_id=?", Integer.class, accountId));
+            assertEquals(1, jdbc.queryForObject(
+                    "select count(*) from notification_outbox where destinataire_email=?", Integer.class, email));
+        }
+    }
+
     private JsonNode register(Filiere f) throws Exception {
         var result = send(post(API + "/auth/register/student"), new MockHttpSession(),
                 student(f, token() + "@example.test"));
@@ -268,10 +339,14 @@ class AccountsIntegrationTest {
     }
 
     private MockHttpSession coordinator() throws Exception {
+        return coordinator(filiere);
+    }
+
+    private MockHttpSession coordinator(Filiere track) throws Exception {
         String email = token() + "@example.test";
         var account = accounts.save(new Compte(email, passwords.encode(PASSWORD), Role.COORDINATEUR,
                 "Coordination", "Test", null, Instant.now()));
-        coordinators.save(new Coordinateur(account, filiere));
+        coordinators.save(new Coordinateur(account, track));
         return login(email);
     }
 

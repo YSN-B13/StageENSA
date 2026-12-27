@@ -249,10 +249,11 @@ public class AccountService {
 
     @Transactional
     public AccountDtos.CompanyDto decideCompanyAccount(Long accountId, Long actorId, String rejection) {
-        var company = entrepriseRepository.findByCompteId(accountId)
+        // La première lecture de l'état de l'entreprise doit se faire sous verrou.
+        Long companyId = entrepriseRepository.findIdByCompteId(accountId)
                 .orElseThrow(() -> new ResourceNotFoundException("COMPANY_NOT_FOUND", "Entreprise introuvable."));
-        return rejection == null ? approveCompany(company.getId(), actorId)
-                : rejectCompany(company.getId(), rejection, actorId);
+        return rejection == null ? approveCompany(companyId, actorId)
+                : rejectCompany(companyId, rejection, actorId);
     }
 
     @Transactional(readOnly = true)
