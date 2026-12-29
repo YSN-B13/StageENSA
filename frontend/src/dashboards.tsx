@@ -11,7 +11,11 @@ type Student = { candidaturesActives: number; conventions: { id: number; numero:
   echeances: { type: string; id: number; titre: string; date: string }[] }
 type Category = { libelle: string; nombre: number }
 type Coordinator = { offres: number; etudiants: number; places: number; tauxPlacement: number; conventionsEnAttente: number;
-  secteurs: Category[]; villes: Category[]; encadrants: Category[]; peutCloturer: boolean }
+  secteurs: Category[]; villes: Category[]; encadrants: Category[]; peutCloturer: boolean;
+  sansStage: number; etudiantsEnAttente: number; entreprisesAutorisees: number; demandesEntrepriseEnAttente: number;
+  offresActives: number; offresAValider: number; candidaturesActives: number; entretiensProgrammes: number;
+  signaturesEnAttente: number; rapportsEnRetard: number; soutenancesProgrammees: number; chargeEncadrement: number;
+  candidaturesParStatut: Category[]; conventionsParStatut: Category[]; resultatsSoutenances: Category[] }
 type Parameter = { cle: string; description: string; valeurNumerique: number; unite: string }
 type Company = { offresActives: number; candidaturesRecues: number; entretiensAVenir: number; stagiaires: number }
 type Teacher = { etudiantsEncadres: number; rapportsDisponibles: number; soutenancesAVenir: number; notesASaisir: number }
@@ -19,7 +23,8 @@ const date = new Intl.DateTimeFormat('fr-MA',{dateStyle:'medium',timeStyle:'shor
 const decimal = new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 2 })
 const status: Record<string,string> = { BROUILLON: 'Brouillon', A_VALIDER: 'À valider', VALIDEE: 'Validée', REFUSEE: 'Refusée',
   SIGNEE: 'Signée', ANNULEE: 'Annulée', CONFIRMATION: 'Confirmation', ENTRETIEN: 'Entretien', SOUTENANCE: 'Soutenance',
-  RAPPORT: 'Rapport d’avancement', SIGNATURE: 'Début de stage · signature requise' }
+  RAPPORT: 'Rapport d’avancement', SIGNATURE: 'Début de stage · signature requise', SOUMISE: 'Soumise', EN_EXAMEN: 'En examen',
+  ACCEPTEE: 'Acceptée', RETIREE: 'Retirée', CONFIRMEE: 'Confirmée', EXPIREE: 'Expirée' }
 
 function Indicators({ items }: { items: {label: string; value: number; route: string}[] }) {
   return <div className="indicator-grid">{items.map(item =>
@@ -112,18 +117,20 @@ export function StudentDashboard() {
 function Histogram({ title, items }: { title: string; items: Category[] }) {
   const max = Math.max(1,...items.map(item => item.nombre))
   return <section className="card"><h2>{title}</h2>{items.length ? <ul className="chart-list">{items.map((item,index) =>
-    <li key={item.libelle + index}><div className="chart-label"><span>{item.libelle}</span><strong>{decimal.format(item.nombre)}</strong></div>
+    <li key={item.libelle + index}><div className="chart-label"><span>{status[item.libelle] ?? item.libelle}</span><strong>{decimal.format(item.nombre)}</strong></div>
       <span className="chart-track" aria-hidden="true"><span style={{ width: `${100 * item.nombre / max}%` }} /></span></li>)}</ul>
     : <EmptyState>Aucune donnée pour cette année.</EmptyState>}</section>
 }
 
 export function CoordinatorDashboard() {
   const [yearId, setYear] = useState('')
+  const [type, setType] = useState('')
   const [revision, refresh] = useState(0)
   const years = useData<Year[]>('/referentials/academic-years',revision)
   const selected = yearId || String((years?.data?.find(y => y.active) ?? years?.data?.[0])?.id ?? '')
   const year = years?.data?.find(y => String(y.id) === selected)
-  const dashboard = useData<Coordinator>(selected ? '/dashboard/coordinator?anneeId=' + selected : null,revision)
+  const dashboard = useData<Coordinator>(selected ? '/dashboard/coordinator?anneeId=' + selected
+    + (type ? '&typeStage=' + encodeURIComponent(type) : '') : null,revision)
   const action = useAction()
   const data = dashboard?.data
   return <>
@@ -131,17 +138,38 @@ export function CoordinatorDashboard() {
       <label>Année universitaire<select value={selected} onChange={event => setYear(event.currentTarget.value)}>
         {!years?.data?.length && <option value="">Aucune année</option>}
         {years?.data?.map(y => <option key={y.id} value={y.id}>{y.libelle}{y.cloturee ? ' · archivée' : ''}</option>)}
+      </select></label>
+      <label>Type de stage<select value={type} onChange={event => setType(event.currentTarget.value)}>
+        <option value="">Tous les stages</option><option value="STAGE_INITIATION">Stage d’initiation</option>
+        <option value="STAGE_ETE">Stage d’été</option><option value="PFE">PFE</option>
       </select></label></div>
       <Feedback error={years?.error || dashboard?.error} />
       {(!years || (selected && !dashboard)) && <Loading>Chargement des indicateurs…</Loading>}
       {data && <><div className="coordinator-metrics">
         <div><span>Taux de placement</span><strong>{decimal.format(data.tauxPlacement)} %</strong>
           <small>{decimal.format(data.places)} sur {decimal.format(data.etudiants)} étudiants avec convention signée</small></div>
-        <div><a href="#offres">Offres de la filière</a><strong>{decimal.format(data.offres)}</strong></div>
-        <div><a href="#conventions">Conventions en attente</a><strong>{decimal.format(data.conventionsEnAttente)}</strong></div>
+        <div><span>Étudiants inscrits</span><strong>{decimal.format(data.etudiants)}</strong></div>
+        <div><span>Étudiants placés</span><strong>{decimal.format(data.places)}</strong></div>
+        <div><span>{type ? 'Étudiants sans stage de ce type' : 'Étudiants sans stage'}</span><strong>{decimal.format(data.sansStage)}</strong></div>
       </div>
+        <Indicators items={[
+          { label:'Comptes étudiants à valider', value:data.etudiantsEnAttente, route:'comptes' },
+          { label:'Entreprises autorisées (filière)', value:data.entreprisesAutorisees, route:'comptes' },
+          { label:'Demandes entreprise (filière)', value:data.demandesEntrepriseEnAttente, route:'comptes' },
+          { label:'Offres actives', value:data.offresActives, route:'offres' },
+          { label:'Offres à valider', value:data.offresAValider, route:'offres' },
+          { label:'Candidatures actives', value:data.candidaturesActives, route:'candidatures' },
+          { label:'Entretiens programmés', value:data.entretiensProgrammes, route:'candidatures' },
+          { label:'Conventions à valider', value:data.conventionsEnAttente, route:'conventions' },
+          { label:'Signatures en attente', value:data.signaturesEnAttente, route:'conventions' },
+          { label:'Rapports en retard', value:data.rapportsEnRetard, route:'conventions' },
+          { label:'Soutenances programmées', value:data.soutenancesProgrammees, route:'soutenances' },
+          { label:'Charge d’encadrement', value:data.chargeEncadrement, route:'conventions' },
+        ]} />
         <details className="help-tip"><summary>Calcul du taux de placement</summary>
-          <p>Part des étudiants de la filière qui ont une convention signée pour l’année sélectionnée.</p></details>
+          <p>Part des étudiants inscrits dans la filière qui ont une convention signée pour l’année sélectionnée.
+            Le filtre de stage s’applique aux conventions prises en compte dans le placement. Les autorisations
+            d’entreprise couvrent la filière, indépendamment de l’année et du type.</p></details>
         <div className="actions export-actions">
           {[['students-without-internship','Étudiants sans stage'], ['conventions','Conventions'], ['defenses','Soutenances']].map(([key,label]) =>
             <a key={key} href={apiUrl('/exports/' + key + '?anneeId=' + selected)}>{label} (CSV)</a>)}
@@ -161,9 +189,13 @@ export function CoordinatorDashboard() {
       {action.feedback}
     </section>
     {data && <div className="dashboard coordinator-charts">
+      <Histogram title="Placement des étudiants" items={[{libelle:'Avec stage',nombre:data.places},{libelle:'Sans stage',nombre:data.sansStage}]} />
       <Histogram title="Offres par secteur" items={data.secteurs} />
       <Histogram title="Offres par ville" items={data.villes} />
+      <Histogram title="Candidatures par statut" items={data.candidaturesParStatut} />
+      <Histogram title="Conventions par statut" items={data.conventionsParStatut} />
       <Histogram title="Charge d’encadrement" items={data.encadrants} />
+      <Histogram title="Soutenances et résultats" items={data.resultatsSoutenances} />
     </div>}
   </>
 }

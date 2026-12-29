@@ -3,6 +3,7 @@ package ma.ensa.stageensa.dashboards;
 import jakarta.validation.Valid;
 import java.util.Map;
 import ma.ensa.stageensa.conventions.ConventionDtos;
+import ma.ensa.stageensa.offers.InternshipType;
 import ma.ensa.stageensa.security.CustomUserDetails;
 import org.springframework.http.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,8 +26,9 @@ public class DashboardController {
     public DashboardService.Teacher teacher(@AuthenticationPrincipal CustomUserDetails user) { return service.teacher(user); }
 
     @GetMapping("/dashboard/coordinator")
-    public DashboardService.Coordinator coordinator(@RequestParam Long anneeId, @AuthenticationPrincipal CustomUserDetails user) {
-        return service.coordinator(user, anneeId);
+    public DashboardService.Coordinator coordinator(@RequestParam Long anneeId,
+            @RequestParam(required = false) InternshipType typeStage, @AuthenticationPrincipal CustomUserDetails user) {
+        return service.coordinator(user, anneeId, typeStage);
     }
 
     @GetMapping("/exports/{type}")

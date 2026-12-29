@@ -35,3 +35,9 @@ Sur la copie MySQL 34382, Flyway a appliqué V11 et les huit sommes de contrôle
 V12 conserve les PDF déjà validés en version 1 et ne crée aucune approbation historique. Une approbation est liée au compte authentifié, au rôle, à la version et au SHA-256 du PDF conservé. Les transactions verrouillent la même convention pour l’approbation, le changement de version et le dépôt signé manuellement. Une nouvelle version conserve les preuves antérieures et exige de nouvelles approbations. Le PDF final reprend le document approuvé et une page récapitulative. Le circuit de dépôt manuel de F4.5 reste disponible.
 
 Sur MySQL isolé, `node scripts/qa/phase82/convention-approvals.mjs` a vérifié le hash, l’accès par filière, le refus du rôle enseignant et du consentement absent, le rejeu d’une ancienne version, la concurrence entre les deux dernières parties, le passage de la convention 14 à SIGNEE et la conservation octet pour octet du PDF de la version 1.
+
+## EXT-06 — Pilotage des filières
+
+Le filtre d’année s’applique à la cohorte inscrite. Le filtre de stage agit sur les placements, les offres et les dossiers concernés. Les autorisations entreprise s’apprécient au niveau de la filière. Les graphiques d’offres comptent les publications approuvées dans cette filière. Les résultats de soutenance retiennent le dernier PV validé. Le calcul des retards reprend la fenêtre de suivi et le dernier avenant approuvé. Les routes et formats CSV existants sont conservés.
+
+L’oracle `scripts/qa/phase82/dashboard-oracle.sql` et le scénario HTTP `scripts/qa/phase82/dashboard.mjs` concordent sur 16 combinaisons, faisant varier IID, GI, l’année et le type de stage. Ils comparent les inscrits, les placements distincts, RG47, les étudiants sans stage, les offres publiées, les autorisations d’entreprise et le total des soutenances. Le scénario vérifie aussi que le tableau coordinateur refuse un étudiant.
