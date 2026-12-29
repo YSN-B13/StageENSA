@@ -2,7 +2,7 @@
 
 ## Périmètre et verdict
 
-**NO-GO · 83 PASS, 1 PARTIAL.** RG6, F6.4 et F7.4 sont clôturées. La preuve de livraison SMTP et de reprise de RG44 reste incomplète au-delà des convocations testées. La Phase 8.1 est référencée par le commit `c979133` et sa matrice de 84 exigences. Le présent rapport conserve ses 80 résultats PASS avec leur provenance et réévalue les quatre résultats partiels. [Rapport de Phase 8.1](PHASE_08_01_HARD_TESTING_REPORT.md)
+**GO pour la clôture de la Phase 8.1.1 · 84 PASS.** RG6, F6.4, F7.4 et RG44 sont clôturées. La campagne RG44 a vérifié la panne, la reprise et l’absence de doublons pour 48 messages couvrant les 30 types d’événements. La Phase 8.1 est référencée par le commit `c979133` et sa matrice de 84 exigences. Le présent rapport conserve ses 80 résultats PASS avec leur provenance et réévalue les quatre résultats partiels. La Phase 8.2 attend une validation explicite. [Rapport de Phase 8.1](PHASE_08_01_HARD_TESTING_REPORT.md)
 
 La cible principale est `127.0.0.1:3306/stageensa_dev`. Une copie transactionnelle et les fichiers documentaires ont servi à constituer la base de mesure `stageensa_benchmark` et la base de recette `stageensa_qa811`, toutes deux sur MySQL 26.10.0 au port 34382. Les tests Maven utilisent `stageensa_test` sur cette même instance de recette. Les scripts HTTP de la phase n’admettent que les ports de recette en boucle locale.
 
@@ -24,7 +24,7 @@ Les déclencheurs et destinataires ci-dessous proviennent des services de l’ap
 | Échéance avant signature | `CONVENTION_ALERTE` | Coordinateurs actifs de la filière du dossier |
 | Affectation pédagogique | `ENCADRANT_AFFECTE` | Enseignant affecté |
 | Décision sur un avenant | `AVENANT_APPROUVE`, `AVENANT_REFUSE` | Étudiant, entreprise et encadrant du dossier |
-| Suivi du stage | `RAPPORT_RETARD`, `EVALUATION_TUTEUR` | Étudiant concerné |
+| Suivi du stage | `RAPPORT_RETARD`, `EVALUATION_TUTEUR` | Étudiant et encadrant pour le retard, étudiant pour l’évaluation |
 | Planification et validation de PV | `SOUTENANCE_PLANIFIEE`, `PV_DISPONIBLE` | Étudiant, encadrant, président, rapporteur |
 | Demande et décision de correction de note | `CORRECTION_NOTE_DEMANDEE` et décision | Coordination de la filière pour la demande, jury demandeur pour la décision |
 
@@ -143,6 +143,55 @@ Après redémarrage du service applicatif, la sonde répond de nouveau `UP`. Les
 
 Mailpit écoute sur le port de recette 38085 et n’envoie aucun courriel externe. Le test a placé les quatre convocations réellement produites en tête de la file du projet isolé, qui contenait plusieurs centaines de messages issus de la copie historique. La coupure du seul conteneur Mailpit a fait échouer les quatre remises, chacune a enregistré au moins une tentative et est restée en attente. Après relance, les quatre entrées sont passées à `ENVOYEE`. Mailpit a conservé une seule copie par destinataire au premier et au second contrôle. Les quatre destinataires et les corps correspondent exactement aux notifications MySQL, en normalisant les fins de ligne de transport. Journaux `compose-smtp-811.log` et `compose-smtp-delivery.log`. [Contrôle SMTP](../../scripts/qa/phase811/verify-convocations.ps1)
 
+## Campagne complémentaire RG44
+
+La campagne utilise les classes et dépendances du JAR validé de `afd07e4`, dont le SHA-256 figure ci-dessus. Le scénario lit les événements métier des intégrations MySQL dans `stageensa_test`. Il déclenche les refus d’avenant et de correction de note via leurs services métier dans `stageensa_rg44`, une copie du schéma de parcours Playwright. Une notification interne existante est rapprochée de chaque entrée d’outbox par destinataire, sujet, corps et horodatage. Les listes de destinataires sont vérifiées séparément avec les relations métier en SQL.
+
+Le scénario copie un lot complet par type d’événement dans l’outbox isolée avec un état de livraison neuf. Il conserve les clés de déduplication, les adresses fictives, les sujets et les corps. Mailpit v1.27.4 est dédié à la campagne et écoute uniquement en boucle locale. Le dispatcher transactionnel réel est appelé explicitement, sans exécution planifiée concurrente. Pendant la coupure, chaque lot de 20 lignes au maximum est mis de côté après vérification de son premier échec, puis réintégré avant la reprise. La mise de côté sert uniquement à sélectionner le lot suivant sur cette copie.
+
+La comparaison Mailpit utilise l’ensemble de la boîte de recette et vérifie une adresse unique par message, le sujet et le corps UTF-8, avec normalisation des fins de ligne SMTP. Elle compare ensuite les identifiants Mailpit après deux passages supplémentaires du dispatcher. Le scénario couvre une panne avant remise et une reprise avant la limite de cinq tentatives. Le cas d’une panne transactionnelle après acceptation SMTP conserve le risque de doublon décrit ci-dessus.
+
+Les 48 messages sont restés `EN_ATTENTE` avec exactement une tentative échouée durant la panne. Après redémarrage de Mailpit, les 48 sont passés à `ENVOYEE` et leurs destinataires et contenus concordent avec MySQL. Les deux passages suivants ont conservé exactement les mêmes 48 identifiants dans Mailpit. La campagne comprend les 29 types restant à vérifier et les convocations déjà validées.
+
+La base principale a été vérifiée en lecture seule après la campagne. Les empreintes de onze tables métier, des 305 fichiers privés et du dump historique concordent avec la référence. Les conventions et PV enregistrés en base sont inclus dans cette comparaison. La sonde du port 8080 répond `UP`.
+
+Les preuves restent sous `private/phase811-20261228-114116/rg44-evidence-2/`. Le répertoire contient le manifeste JSON issu de MySQL et les résultats par événement, ainsi que les traces d’exécution du dispatcher et de Mailpit. [Scénario Java](../../scripts/qa/phase811/Rg44Replay.java) · [Vérificateur Mailpit](../../scripts/qa/phase811/verify-rg44-replay.ps1)
+
+### Résultats Mailpit par événement
+
+| Événement | Remis | Panne | Reprise | Doublons |
+|---|---:|---|---|---:|
+| `ACCEPTATION_EXPIREE` | 2 | PASS | PASS | 0 |
+| `AVENANT_APPROUVE` | 3 | PASS | PASS | 0 |
+| `AVENANT_REFUSE` | 3 | PASS | PASS | 0 |
+| `CANDIDATURE_ACCEPTEE` | 1 | PASS | PASS | 0 |
+| `CANDIDATURE_ANNULEE` | 2 | PASS | PASS | 0 |
+| `CANDIDATURE_CONFIRMEE` | 2 | PASS | PASS | 0 |
+| `CANDIDATURE_EN_EXAMEN` | 1 | PASS | PASS | 0 |
+| `CANDIDATURE_REFUSEE` | 1 | PASS | PASS | 0 |
+| `CANDIDATURE_RETIREE` | 1 | PASS | PASS | 0 |
+| `CANDIDATURE_SOUMISE` | 1 | PASS | PASS | 0 |
+| `CONVENTION_ALERTE` | 1 | PASS | PASS | 0 |
+| `CONVENTION_ANNULEE` | 2 | PASS | PASS | 0 |
+| `CONVENTION_REFUSEE` | 2 | PASS | PASS | 0 |
+| `CONVENTION_SIGNEE` | 2 | PASS | PASS | 0 |
+| `CONVENTION_VALIDEE` | 2 | PASS | PASS | 0 |
+| `CORRECTION_NOTE_APPROUVEE` | 1 | PASS | PASS | 0 |
+| `CORRECTION_NOTE_DEMANDEE` | 1 | PASS | PASS | 0 |
+| `CORRECTION_NOTE_REFUSEE` | 1 | PASS | PASS | 0 |
+| `ENCADRANT_AFFECTE` | 1 | PASS | PASS | 0 |
+| `ENTREPRISE_REFUSEE` | 1 | PASS | PASS | 0 |
+| `ENTREPRISE_VALIDEE` | 1 | PASS | PASS | 0 |
+| `ENTRETIEN_PLANIFIE` | 1 | PASS | PASS | 0 |
+| `EVALUATION_TUTEUR` | 1 | PASS | PASS | 0 |
+| `OFFRE_CLOTUREE` | 1 | PASS | PASS | 0 |
+| `OFFRE_COMPLETE` | 1 | PASS | PASS | 0 |
+| `OFFRE_REFUSEE` | 1 | PASS | PASS | 0 |
+| `OFFRE_VALIDEE` | 1 | PASS | PASS | 0 |
+| `PV_DISPONIBLE` | 4 | PASS | PASS | 0 |
+| `RAPPORT_RETARD` | 2 | PASS | PASS | 0 |
+| `SOUTENANCE_PLANIFIEE` | 4 | PASS | PASS | 0 |
+
 ## Critères de sortie
 
 | Critère | Résultat |
@@ -150,13 +199,13 @@ Mailpit écoute sur le port de recette 38085 et n’envoie aucun courriel extern
 | RG6 · autorisations | PASS |
 | F6.4 · convocations de soutenance | PASS |
 | F7.4 · exports CSV | PASS |
-| RG44 · notifications et SMTP | PARTIAL |
+| RG44 · notifications et SMTP | PASS, 30 types et 48 messages |
 | 10, 50 et 100 sessions avec les seuils initiaux | PASS, neuf répétitions sur le candidat |
 | Huit parcours Playwright | PASS |
 | Build Maven, MySQL et frontend | PASS |
 | JAR natif et conteneur Compose | PASS, empreintes identiques |
 | Application principale, données et 328 PDF | PASS |
 
-Les tests ciblés n’ont confirmé aucun nouveau défaut P0 ou P1 sur les parcours couverts après correction de la convocation. Le verdict NO-GO reste lié au contrôle RG44 sur les événements hors convocation. Le rapport ne valide pas une garantie de remise exactement une fois.
+Les tests ciblés n’ont confirmé aucun nouveau défaut P0 ou P1 sur les parcours couverts après correction de la convocation. La campagne RG44 valide la reprise et l’absence de doublons dans les conditions testées.
 
-Avant le passage en Phase 8.2, compléter la comparaison Mailpit/SQL pour les événements encore dépourvus d’une preuve individuelle, notamment l’expiration d’une acceptation, les décisions sur avenant, les rappels et les corrections de note. Pour chaque scénario, réutiliser le déclencheur métier réel, relever les destinataires exacts, couper puis rétablir SMTP et contrôler le nombre de copies observées. Les seuils de charge restent ceux de la Phase 8.1. En cas d’augmentation du volume ou du trafic, le diagnostic peut cibler les requêtes répétées de la liste de soutenances et la file d’attente HikariCP mesurée à 100 sessions.
+Les seuils de charge restent ceux de la Phase 8.1. En cas d’augmentation du volume ou du trafic, le diagnostic peut cibler les requêtes répétées de la liste de soutenances et la file d’attente HikariCP mesurée à 100 sessions.

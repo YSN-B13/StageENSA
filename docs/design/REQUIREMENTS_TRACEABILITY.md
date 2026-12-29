@@ -13,7 +13,7 @@ Le [rapport de Phase 8.1.1](../reports/PHASE_08_01_01_REPORT.md) complète les p
 | RG6 | PASS | 160 assertions HTTP sur le JAR final avec neuf comptes, les deux filières et l’anonyme. Empreintes avant/après concordantes sur le schéma et le volume de recette. |
 | F7.4 | PASS | Comparaison de 18 exports avec SQL, sur deux filières et trois années. Comparaison des cellules, de l’encodage et des dates, neutralisation des formules et refus attendus. |
 | F6.4 | PASS | Convocation réelle sur le JAR final avec les quatre destinataires, le créneau, la salle et le lien du dossier. MySQL, parcours navigateur, reprise après coupure et remise contrôlée dans Mailpit. |
-| RG44 | PARTIAL | Reprise et livraison vérifiées pour les convocations après coupure. La matrice de livraison, destinataires et non-duplication reste incomplète pour les autres événements. |
+| RG44 | PASS | 30 types et 48 messages. Destinataires et contenus comparés à MySQL, une tentative en échec par message, livraison dans Mailpit après reprise et aucun doublon après deux passages supplémentaires. La fenêtre de risque après acceptation SMTP reste documentée. |
 
 ## Recette Phase 8.1
 
