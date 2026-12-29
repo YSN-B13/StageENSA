@@ -550,9 +550,11 @@ class ConventionIntegrationTest {
                 pdfFixture("cv"), pdfFixture("lettreMotivation"));
         applications.review(c.id(), company);
         var beforeInterview = notificationCheckpoint();
-        applications.interview(c.id(), company, new ApplicationDtos.InterviewRequest(NOW.plusSeconds(3600),
+        var meeting = applications.interview(c.id(), company, new ApplicationDtos.InterviewRequest(clock.now().plusSeconds(300),
                 InterviewMode.PRESENTIEL, "Khouribga"));
         assertRecipients("ENTRETIEN_PLANIFIE", beforeInterview, student);
+        clock.setClock(Clock.fixed(meeting.entretien().dateHeure().plusSeconds(1), ZoneOffset.UTC));
+        applications.finishInterview(c.id(), company, meeting.entretien().revision(), InterviewStatus.REALISE);
         var beforeAcceptance = notificationCheckpoint();
         applications.accept(c.id(), company);
         assertRecipients("CANDIDATURE_ACCEPTEE", beforeAcceptance, student);

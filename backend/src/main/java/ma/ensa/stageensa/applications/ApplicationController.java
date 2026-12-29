@@ -2,6 +2,7 @@ package ma.ensa.stageensa.applications;
 
 import jakarta.validation.Valid;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import ma.ensa.stageensa.offers.OfferDtos;
 import ma.ensa.stageensa.security.CustomUserDetails;
 import org.springframework.core.io.Resource;
@@ -54,6 +55,31 @@ public class ApplicationController {
     public ApplicationDtos.View interview(@PathVariable Long id, @RequestBody @Valid ApplicationDtos.InterviewRequest data,
             @AuthenticationPrincipal CustomUserDetails user) {
         return applications.interview(id, user, data);
+    }
+
+    @PostMapping("/{id}/interview/reschedule")
+    @PreAuthorize("hasRole('ENTREPRISE')")
+    public ApplicationDtos.View rescheduleInterview(@PathVariable Long id,
+            @RequestBody @Valid ApplicationDtos.InterviewChange data, @AuthenticationPrincipal CustomUserDetails user) {
+        return applications.rescheduleInterview(id, user, data);
+    }
+
+    @PostMapping("/{id}/interview/{action:cancel|complete|absent}")
+    @PreAuthorize("hasRole('ENTREPRISE')")
+    public ApplicationDtos.View finishInterview(@PathVariable Long id, @PathVariable String action,
+            @RequestBody @Valid ApplicationDtos.InterviewAction data, @AuthenticationPrincipal CustomUserDetails user) {
+        var status = switch (action) {
+            case "cancel" -> InterviewStatus.ANNULE;
+            case "complete" -> InterviewStatus.REALISE;
+            default -> InterviewStatus.ABSENT;
+        };
+        return applications.finishInterview(id, user, data.revision(), status);
+    }
+
+    @GetMapping("/{id}/interview/history")
+    public List<ApplicationDtos.InterviewHistoryView> interviewHistory(@PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails user) {
+        return applications.interviewHistory(id, user);
     }
 
     @PostMapping("/{id}/accept")

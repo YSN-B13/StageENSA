@@ -21,12 +21,16 @@ type Offer = {
   eligible: boolean | null; anneeArchivee: boolean;
   publications: { filiereId: number; libelle: string; statut: Status; origine: string; motif: string | null }[];
 }
+const interviewStates = { PLANIFIE: 'Planifié', REALISE: 'Réalisé', ANNULE: 'Annulé', ABSENT: 'Absence constatée' }
+type Interview = { dateHeure: string; modalite: 'PRESENTIEL' | 'VISIO'; lieuOuLien: string;
+  statut: keyof typeof interviewStates | null; revision: number }
+type InterviewHistory = Interview & { action: string; actionLe: string }
 export type Application = {
   id: number; offreId: number; offre: string; entreprise: string; etudiant: string; filiere: string;
   typeOffre: keyof typeof types; anneeUniversitaire: string; statut: keyof typeof applicationStates; message: string | null;
   motifRefus: string | null; cvNom: string; lettreNom: string; deposeeLe: string; confirmationDeadline: string | null;
   expirationAtteinte: boolean; anneeArchivee: boolean; conventionId: number | null;
-  entretien: {dateHeure: string; modalite: 'PRESENTIEL' | 'VISIO'; lieuOuLien: string} | null;
+  entretien: Interview | null;
 }
 
 const timeZone = 'Africa/Casablanca'
@@ -275,10 +279,12 @@ function ApplicationDetail({ profile, id }: { profile: Profile; id: string }) {
   const [revision, setRevision] = useState(0)
   const [panel, setPanel] = useState('')
   const result = useData<Application>(`/applications/${id}`, revision)
+  const history = useData<InterviewHistory[]>(result?.data?.entretien ? `/applications/${id}/interview/history` : null, revision)
   const action = useAction()
   const value = result?.data
   if (!value) return result?.error ? <Feedback error={result.error} /> : <p role="status">Chargement…</p>
   const active = ['SOUMISE', 'EN_EXAMEN', 'ENTRETIEN'].includes(value.statut)
+  const meeting = value.entretien
   const displayedStatus = value.expirationAtteinte ? 'EXPIREE' : value.statut
   const mutate = (operation: string, data?: object) => void action.run(async () => {
     await api(`/applications/${id}/${operation}`, 'POST', data)
@@ -310,9 +316,19 @@ function ApplicationDetail({ profile, id }: { profile: Profile; id: string }) {
           <button disabled={action.busy} onClick={() => mutate('review')}>Mettre en examen</button>}
         {profile.role === 'ENTREPRISE' && value.statut === 'EN_EXAMEN' &&
           <button onClick={() => setPanel('interview')}>Planifier un entretien</button>}
-        {profile.role === 'ENTREPRISE' && value.statut === 'ENTRETIEN' && <>
-          <button disabled={action.busy} onClick={() => mutate('accept')}>Accepter</button>
-          <button className="secondary" onClick={() => setPanel('reject')}>Refuser la candidature</button>
+        {profile.role === 'ENTREPRISE' && value.statut === 'ENTRETIEN' && meeting && <>
+          {(meeting.statut === 'PLANIFIE' || meeting.statut === 'ANNULE') &&
+            <button disabled={action.busy} onClick={() => setPanel('reschedule')}>Replanifier l’entretien</button>}
+          {meeting.statut === 'PLANIFIE' && <>
+            <button className="secondary" disabled={action.busy} onClick={() => mutate('interview/cancel', { revision: meeting.revision })}>Annuler le rendez-vous</button>
+            {Date.now() > Date.parse(meeting.dateHeure) && <>
+              <button disabled={action.busy} onClick={() => mutate('interview/complete', { revision: meeting.revision })}>Confirmer la réalisation</button>
+              <button className="secondary" disabled={action.busy} onClick={() => mutate('interview/absent', { revision: meeting.revision })}>Constater l’absence</button>
+            </>}
+          </>}
+          {meeting.statut === 'REALISE' && <button disabled={action.busy} onClick={() => mutate('accept')}>Accepter</button>}
+          {(meeting.statut === 'REALISE' || meeting.statut === 'ABSENT') &&
+            <button className="secondary" onClick={() => setPanel('reject')}>Refuser la candidature</button>}
         </>}
       </div>}
       {panel === 'confirm' && <p>La confirmation annulera vos autres acceptations du même type et de la même année.
@@ -326,18 +342,28 @@ function ApplicationDetail({ profile, id }: { profile: Profile; id: string }) {
         <button disabled={action.busy}>Confirmer le refus</button>
       </form>}
       {panel === 'interview' && <InterviewForm busy={action.busy} onSave={data => mutate('interview', data)} />}
+      {panel === 'reschedule' && meeting && <InterviewForm busy={action.busy} initial={meeting}
+        onSave={data => mutate('interview/reschedule', { ...data, revision: meeting.revision })} />}
     </section>
     {value.entretien && <section className="card">
       <h2>Entretien</h2>
+      <p>{value.entretien.statut ? interviewStates[value.entretien.statut] : 'Rendez-vous historique'}</p>
       <p>{dateTime.format(new Date(value.entretien.dateHeure))} (heure du Maroc)</p>
       {value.entretien.modalite === 'VISIO'
         ? <a href={value.entretien.lieuOuLien} target="_blank" rel="noreferrer">Ouvrir la visioconférence</a>
         : <p>Présentiel · {value.entretien.lieuOuLien}</p>}
+      {history?.error && <Feedback error={history.error} />}
+      {!!history?.data?.length && <details><summary>Historique du rendez-vous</summary>
+        <ul>{history.data.map(entry => <li key={entry.revision}>
+          {entry.action === 'REPLANIFIE' ? 'Replanifié' : entry.statut && interviewStates[entry.statut]} · {dateTime.format(new Date(entry.actionLe))}
+          {' · rendez-vous du '}{dateTime.format(new Date(entry.dateHeure))} · {entry.lieuOuLien}
+        </li>)}</ul>
+      </details>}
     </section>}
   </div>
 }
 
-function InterviewForm({ busy, onSave }: { busy: boolean; onSave: (data: object) => void }) {
+function InterviewForm({ busy, onSave, initial }: { busy: boolean; onSave: (data: object) => void; initial?: Interview }) {
   const [error, setError] = useState('')
   return <form className="inline-form" onSubmit={event => {
     event.preventDefault()
@@ -348,11 +374,12 @@ function InterviewForm({ busy, onSave }: { busy: boolean; onSave: (data: object)
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'Heure invalide.') }
   }}>
     <div className="fields">
-      <Field name="dateHeure" label="Date et heure au Maroc" type="datetime-local" required />
-      <label>Modalité<select name="modalite"><option value="PRESENTIEL">Présentiel</option><option value="VISIO">Visioconférence</option></select></label>
-      <Field name="lieuOuLien" label="Lieu ou lien de visioconférence HTTPS" maxLength={255} required />
+      <Field name="dateHeure" label="Date et heure au Maroc" type="datetime-local"
+        value={initial ? wallTime.format(new Date(initial.dateHeure)).slice(0, 16).replace(' ', 'T') : undefined} required />
+      <label>Modalité<select name="modalite" defaultValue={initial?.modalite}><option value="PRESENTIEL">Présentiel</option><option value="VISIO">Visioconférence</option></select></label>
+      <Field name="lieuOuLien" label="Lieu ou lien de visioconférence HTTPS" value={initial?.lieuOuLien} maxLength={255} required />
     </div>
-    <Feedback error={error} /><button disabled={busy}>Planifier</button>
+    <Feedback error={error} /><button disabled={busy}>{initial ? 'Enregistrer le rendez-vous' : 'Planifier'}</button>
   </form>
 }
 

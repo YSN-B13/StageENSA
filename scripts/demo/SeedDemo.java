@@ -347,10 +347,11 @@ class SeedDemo {
         applications.review(application.id(), company);
         if (outcome == Outcome.REVIEW) return;
         LocalDate interview = outcome == Outcome.FUTURE_INTERVIEW ? REFERENCE.plusDays(4) : submitted.plusDays(2);
-        applications.interview(application.id(), company, new ApplicationDtos.InterviewRequest(
+        var meeting = applications.interview(application.id(), company, new ApplicationDtos.InterviewRequest(
                 moment(interview, 10 + index % 5), InterviewMode.PRESENTIEL, "Accueil - site de " + opening.company().city()));
         if (outcome == Outcome.FUTURE_INTERVIEW) return;
         at(interview.plusDays(1));
+        applications.finishInterview(application.id(), company, meeting.entretien().revision(), InterviewStatus.REALISE);
         if (outcome == Outcome.REJECT) {
             applications.reject(application.id(), company,
                     "Le poste exige une disponibilité sur site incompatible avec le calendrier proposé.");

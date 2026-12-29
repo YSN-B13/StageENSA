@@ -201,8 +201,14 @@ class RecruitmentIntegrationTest {
         assertThrows(BadRequestException.class, () -> applications.interview(next.id(), company,
                 new ApplicationDtos.InterviewRequest(NOW, InterviewMode.PRESENTIEL, "Khouribga")));
         long notices = notifications.unreadCount(rejectedStudent.getCompteId());
-        applications.interview(next.id(), company, interview());
+        var meeting = applications.interview(next.id(), company, interview());
         assertEquals(notices + 1, notifications.unreadCount(rejectedStudent.getCompteId()));
+        assertThrows(ConflictException.class, () -> applications.reject(next.id(), company, "Trop tôt"));
+        assertThrows(ConflictException.class, () -> applications.finishInterview(next.id(), company,
+                meeting.entretien().revision(), InterviewStatus.ABSENT));
+        clock.setClock(Clock.fixed(meeting.entretien().dateHeure().plusSeconds(1), ZoneOffset.UTC));
+        applications.finishInterview(next.id(), company, meeting.entretien().revision(), InterviewStatus.ABSENT);
+        assertThrows(ConflictException.class, () -> applications.accept(next.id(), company));
         applications.reject(next.id(), company, "Expérience différente recherchée");
         assertEquals("Expérience différente recherchée", applications.detail(next.id(), rejectedStudent).motifRefus());
 
@@ -374,7 +380,9 @@ class RecruitmentIntegrationTest {
     private Long prepareInterview(Long offer, CustomUserDetails user) {
         Long id = submit(offer, user).id();
         applications.review(id, company);
-        applications.interview(id, company, interview());
+        var meeting = applications.interview(id, company, interview());
+        clock.setClock(Clock.fixed(meeting.entretien().dateHeure().plusSeconds(1), ZoneOffset.UTC));
+        applications.finishInterview(id, company, meeting.entretien().revision(), InterviewStatus.REALISE);
         return id;
     }
 
@@ -384,8 +392,8 @@ class RecruitmentIntegrationTest {
         return id;
     }
 
-    private static ApplicationDtos.InterviewRequest interview() {
-        return new ApplicationDtos.InterviewRequest(NOW.plusSeconds(300), InterviewMode.PRESENTIEL, "Khouribga");
+    private ApplicationDtos.InterviewRequest interview() {
+        return new ApplicationDtos.InterviewRequest(clock.now().plusSeconds(300), InterviewMode.PRESENTIEL, "Khouribga");
     }
 
     private OfferDtos.View published(InternshipType type, int capacity) {

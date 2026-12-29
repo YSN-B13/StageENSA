@@ -3,6 +3,9 @@ package ma.ensa.stageensa.applications;
 import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import ma.ensa.stageensa.accounts.*;
@@ -33,6 +36,7 @@ public class ApplicationService {
     private final InscriptionUniversitaireRepository enrollments;
     private final CoordinateurRepository coordinators;
     private final InterviewRepository interviews;
+    private final InterviewHistoryRepository interviewHistory;
     private final DraftConventionRepository conventions;
     private final ApplicationDocuments documents;
     private final ParametreService parameters;
@@ -44,7 +48,7 @@ public class ApplicationService {
 
     ApplicationService(ApplicationRepository applications, OfferRepository offers, EtudiantRepository students,
             InscriptionUniversitaireRepository enrollments, CoordinateurRepository coordinators,
-            InterviewRepository interviews, DraftConventionRepository conventions,
+            InterviewRepository interviews, InterviewHistoryRepository interviewHistory, DraftConventionRepository conventions,
             ApplicationDocuments documents, ParametreService parameters, ReferentialService referentials,
             NotificationService notifications, AuditService audit, ClockProvider clock, PublicationDecisions publications) {
         this.applications = applications;
@@ -53,6 +57,7 @@ public class ApplicationService {
         this.enrollments = enrollments;
         this.coordinators = coordinators;
         this.interviews = interviews;
+        this.interviewHistory = interviewHistory;
         this.conventions = conventions;
         this.documents = documents;
         this.parameters = parameters;
@@ -137,23 +142,81 @@ public class ApplicationService {
     public ApplicationDtos.View interview(Long id, CustomUserDetails user, ApplicationDtos.InterviewRequest request) {
         var application = lockCompanyApplication(id, user);
         Instant now = clock.now();
+        validateSchedule(request, now);
+        application.interview(now);
+        var meeting = interviews.save(new Interview(application, request, now));
+        recordInterview(application, meeting, "PLANIFIE", "Entretien planifié", user, now);
+        return view(application, user);
+    }
+
+    public ApplicationDtos.View rescheduleInterview(Long id, CustomUserDetails user, ApplicationDtos.InterviewChange request) {
+        var application = lockCompanyApplication(id, user);
+        application.require(ApplicationStatus.ENTRETIEN);
+        var meeting = requireInterview(id);
+        var now = clock.now();
+        validateSchedule(request.schedule(), now);
+        meeting.reschedule(request, now);
+        recordInterview(application, meeting, "REPLANIFIE", "Entretien replanifié", user, now);
+        return view(application, user);
+    }
+
+    public ApplicationDtos.View finishInterview(Long id, CustomUserDetails user, int revision, InterviewStatus status) {
+        var title = switch (status) {
+            case ANNULE -> "Entretien annulé";
+            case REALISE -> "Entretien réalisé";
+            case ABSENT -> "Absence constatée à l’entretien";
+            case PLANIFIE -> throw new BadRequestException("INTERVIEW_ACTION", "Utilisez la replanification.");
+        };
+        var application = lockCompanyApplication(id, user);
+        application.require(ApplicationStatus.ENTRETIEN);
+        var meeting = requireInterview(id);
+        var now = clock.now();
+        meeting.finish(status, revision, now);
+        recordInterview(application, meeting, status.name(), title, user, now);
+        return view(application, user);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ApplicationDtos.InterviewHistoryView> interviewHistory(Long id, CustomUserDetails user) {
+        readable(id, user);
+        return interviewHistory.findByInterviewApplicationIdOrderByRevision(id).stream().map(InterviewHistory::view).toList();
+    }
+
+    private Interview requireInterview(Long id) {
+        return interviews.findByApplicationId(id).orElseThrow(() ->
+                new ConflictException("INTERVIEW_REQUIRED", "Un entretien doit être programmé."));
+    }
+
+    private void recordInterview(Application application, Interview meeting, String action, String title,
+            CustomUserDetails user, Instant now) {
+        interviewHistory.save(new InterviewHistory(meeting, action, user.getCompteId(), now));
+        var data = meeting.view();
+        var date = DateTimeFormatter.ofPattern("dd/MM/uuuu à HH:mm", Locale.FRENCH)
+                .withZone(OfferService.MOROCCO).format(data.dateHeure());
+        var recipient = application.getEnrollment().getEtudiant().getCompte();
+        var event = "ENTRETIEN_" + action;
+        notifications.notifyUser(recipient.getId(), recipient.getEmail(), event, title,
+                "Rendez-vous du " + date + " (heure du Maroc). Consultez la candidature n° " + application.getId()
+                        + " pour les modalités.",
+                event + "_" + application.getId() + "_" + data.revision() + "_" + recipient.getId());
+    }
+
+    private static void validateSchedule(ApplicationDtos.InterviewRequest request, Instant now) {
         if (!request.dateHeure().isAfter(now)) {
             throw new BadRequestException("INTERVIEW_DATE", "L’entretien doit être prévu dans le futur.");
         }
         if (request.modalite() == InterviewMode.VISIO) {
             validateInterviewLink(request.lieuOuLien().strip());
         }
-        application.interview(now);
-        interviews.save(new Interview(application, request));
-        notifyStudent(application, "ENTRETIEN_PLANIFIE", "Entretien planifié",
-                "Consultez votre candidature à « " + application.getOffer().getTitre() + " » pour les modalités de l’entretien.");
-        return view(application, user);
     }
 
     public ApplicationDtos.View accept(Long id, CustomUserDetails user) {
         var application = lockCompanyApplication(id, user);
         var offer = application.getOffer();
         application.require(ApplicationStatus.ENTRETIEN);
+        if (requireInterview(id).view().statut() != InterviewStatus.REALISE) {
+            throw new ConflictException("INTERVIEW_NOT_COMPLETED", "Un entretien réalisé est nécessaire pour accepter la candidature.");
+        }
         var now = clock.now();
         if (applications.reserved(offer.getId(), now) >= offer.getNbPlaces()) {
             throw new ConflictException("APPLICATION_CAPACITY", "Toutes les places de cette offre sont réservées.");
@@ -172,6 +235,11 @@ public class ApplicationService {
 
     public ApplicationDtos.View reject(Long id, CustomUserDetails user, String reason) {
         var application = lockCompanyApplication(id, user);
+        application.require(ApplicationStatus.ENTRETIEN);
+        var status = requireInterview(id).view().statut();
+        if (status != InterviewStatus.REALISE && status != InterviewStatus.ABSENT) {
+            throw new ConflictException("INTERVIEW_NOT_ASSESSED", "Confirmez la réalisation de l’entretien ou constatez l’absence.");
+        }
         application.reject(reason, clock.now());
         audit.record("CANDIDATURE", id, "CANDIDATURE_REFUSEE", reason, user.getCompteId());
         notifyStudent(application, "CANDIDATURE_REFUSEE", "Candidature refusée", "Motif : " + reason);
