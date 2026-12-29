@@ -5,14 +5,15 @@ param(
     [Parameter(Mandatory)][string]$Mysql,
     [Parameter(Mandatory)][string]$ClientOptions,
     [Parameter(Mandatory)][pscredential[]]$Coordinators,
-    [Parameter(Mandatory)][pscredential[]]$OtherRoles
+    [Parameter(Mandatory)][pscredential[]]$OtherRoles,
+    [ValidateSet('stageensa_rc_multifiliere','stageensa_qa811')][string]$Schema = 'stageensa_rc_multifiliere'
 )
 
 $ErrorActionPreference = 'Stop'
 $client = (Resolve-Path -LiteralPath $Mysql).Path
 $options = (Resolve-Path -LiteralPath $ClientOptions).Path
 function Invoke-Reference([string]$Sql) {
-    $Sql | & $client "--defaults-file=$options" --database=stageensa_rc_multifiliere --default-character-set=utf8mb4 -BNr
+    $Sql | & $client "--defaults-file=$options" "--database=$Schema" --default-character-set=utf8mb4 -BNr
     if ($LASTEXITCODE) { throw 'Échec de la référence SQL.' }
 }
 
@@ -36,6 +37,11 @@ $years = @(Invoke-Reference 'select id from annee_universitaire order by id;')
 if ($scopes.Count -ne 2 -or $Coordinators.Count -ne 2 -or $OtherRoles.Count -ne 3 -or $years.Count -lt 3) {
     throw 'La fixture doit fournir deux coordinateurs, les trois autres rôles et plusieurs années.'
 }
+$yearStates = @(Invoke-Reference 'select distinct concat(active,cloturee) from annee_universitaire;')
+if ($yearStates -notcontains '10' -or $yearStates -notcontains '01') {
+    throw 'La référence doit inclure une année active et une année archivée.'
+}
+$utf8 = [System.Text.UTF8Encoding]::new($false, $true)
 
 function Normalize-Cells([object[]]$Cells, [string]$Resource, [bool]$Reference) {
     $result = for ($i=0; $i -lt $Cells.Count; $i++) {
@@ -88,9 +94,14 @@ where i.annee_universitaire_id=$yearId and i.filiere_id=$track;
                 Normalize-Cells (ConvertFrom-Json -InputObject $_ -NoEnumerate) $resource $true
             } | Sort-Object -CaseSensitive)
             $reply = Invoke-WebRequest "$Base/api/v1/exports/${resource}?anneeId=$yearId" -WebSession $session -TimeoutSec 15
-            $csv = if ($reply.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($reply.Content) } else { [string]$reply.Content }
+            $bytes = $reply.RawContentStream.ToArray()
+            if ($bytes.Length -lt 3 -or $bytes[0] -ne 0xef -or $bytes[1] -ne 0xbb -or $bytes[2] -ne 0xbf) {
+                throw "BOM UTF-8 manquant pour $resource."
+            }
+            $csv = $utf8.GetString($bytes)
             $reader = [Microsoft.VisualBasic.FileIO.TextFieldParser]::new([IO.StringReader]::new($csv.TrimStart([char]0xfeff)))
             $reader.SetDelimiters(';')
+            $reader.HasFieldsEnclosedInQuotes = $true
             $reader.TrimWhiteSpace = $false
             try {
                 if (($reader.ReadFields() -join ';') -cne $resources[$resource]) { throw "Colonnes inattendues pour $resource." }
@@ -107,6 +118,10 @@ where i.annee_universitaire_id=$yearId and i.filiere_id=$track;
             "$resource, filière $track, année $yearId : $($actual.Count) ligne(s) conformes"
         }
     }
+}
+foreach ($resource in $resources.Keys) {
+    $response = Invoke-WebRequest "$Base/api/v1/exports/${resource}?anneeId=$($years[0])" -SkipHttpErrorCheck -TimeoutSec 15
+    if ($response.StatusCode -ne 401) { throw "L’export $resource doit exiger une session." }
 }
 if (@($coordTracks | Sort-Object -Unique).Count -ne 2 -or -not $special -or $empty -eq 0) {
     throw 'Isolation, accents, neutralisation ou cas vide insuffisamment exercés.'

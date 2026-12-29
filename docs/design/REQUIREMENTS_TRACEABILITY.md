@@ -4,6 +4,17 @@ Le [rapport de recette finale](../reports/FINAL_ACCEPTANCE_REPORT.md) consigne l
 
 > **Sources** — `Projet_JEE_StageENSA.pdf` (pp. 4–8), `PRD.md` (§3–4) et décisions approuvées.
 
+## Recette Phase 8.1.1
+
+Le [rapport de Phase 8.1.1](../reports/PHASE_08_01_01_REPORT.md) complète les preuves de la Phase 8.1 sur ses quatre exigences partielles. Les 80 autres exigences conservent la preuve de cette phase, référencée au commit `c979133`. La suite de régression du candidat de Phase 8.1.1 a été rejouée sur MySQL.
+
+| Exigence | Statut | Preuve de Phase 8.1.1 |
+|---|---|---|
+| RG6 | PASS | 160 assertions HTTP sur le JAR final avec neuf comptes, les deux filières et l’anonyme. Empreintes avant/après concordantes sur le schéma et le volume de recette. |
+| F7.4 | PASS | Comparaison de 18 exports avec SQL, sur deux filières et trois années. Comparaison des cellules, de l’encodage et des dates, neutralisation des formules et refus attendus. |
+| F6.4 | PASS | Convocation réelle sur le JAR final avec les quatre destinataires, le créneau, la salle et le lien du dossier. MySQL, parcours navigateur, reprise après coupure et remise contrôlée dans Mailpit. |
+| RG44 | PARTIAL | Reprise et livraison vérifiées pour les convocations après coupure. La matrice de livraison, destinataires et non-duplication reste incomplète pour les autres événements. |
+
 ## Recette Phase 8.1
 
 La [matrice de recette Phase 8.1](../reports/PHASE_08_01_HARD_TESTING_REPORT.md#matrice-des-84-exigences) attribue un statut courant à chacune des 36 fonctionnalités et des 48 règles. Elle cite les tests et les contrôles rejoués, les scénarios partiels et la décision NO-GO. Les résultats des phases antérieures ci-dessous servent d’historique.

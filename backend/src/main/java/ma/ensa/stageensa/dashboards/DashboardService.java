@@ -135,9 +135,9 @@ public class DashboardService {
                 account,account,account,account,Timestamp.from(clock.now())));
         for (var convention : conventions) {
             if (!"SIGNEE".equals(convention.statut())) continue;
-            var followup = supervision.followup(convention.id(), user);
-            if (followup.prochaineEcheance() == null) continue;
-            var due = followup.prochaineEcheance().atTime(23, 59).atZone(OfferService.MOROCCO).toInstant();
+            var nextReport = supervision.nextReportDeadline(convention.id(), user);
+            if (nextReport == null) continue;
+            var due = nextReport.atTime(23, 59).atZone(OfferService.MOROCCO).toInstant();
             if (due.isAfter(clock.now())) deadlines.add(new Deadline("RAPPORT", convention.id(), convention.numero(), due));
         }
         return new Student(active, conventions, deadlines.stream().sorted(Comparator.comparing(Deadline::date)).limit(15).toList());

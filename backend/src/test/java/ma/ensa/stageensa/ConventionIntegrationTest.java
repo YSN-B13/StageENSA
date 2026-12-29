@@ -132,6 +132,22 @@ class ConventionIntegrationTest {
         var remaining = firstWon ? second : first;
         assertRecipients("SOUTENANCE_PLANIFIEE", beforeSchedule, winner.student(), teacher, other.user(), third.user());
         var winnerView = defenses.detail(defenses.report(winner.id(), winner.student()).soutenanceId(), coordinator);
+        var convocations = jdbc.queryForList("""
+                select message from notification where id>? and type_evenement='SOUTENANCE_PLANIFIEE' order by message
+                """, String.class, beforeSchedule.internalId());
+        assertEquals(4, convocations.size());
+        var expectedLocalTime = (firstWon ? date : date.plusSeconds(60))
+                .atZone(java.time.ZoneId.of("Africa/Casablanca")).toLocalTime();
+        for (String message : convocations) {
+            assertTrue(message.contains("10/07/2027"), message);
+            assertTrue(message.contains(" à " + expectedLocalTime + " (heure du Maroc)"), message);
+            assertTrue(message.contains(winnerView.salle().code()), message);
+            assertTrue(message.endsWith("#soutenances/" + winnerView.id()), message);
+        }
+        assertEquals(convocations, jdbc.queryForList("""
+                select corps from notification_outbox where id>? and dedup_key like 'SOUTENANCE_PLANIFIEE%'
+                order by corps
+                """, String.class, beforeSchedule.outboxId()));
         defenses.schedule(new DefenseDtos.Schedule(remaining.id(), room, winnerView.dateHeureFin(), members), coordinator);
         assertEquals(2,dashboards.teacher(teacher).etudiantsEncadres());
         assertEquals(2,dashboards.teacher(other.user()).soutenancesAVenir());

@@ -26,6 +26,7 @@ Utiliser Java 25 et MySQL 26.10.0. Créer une base vierge avec `CREATE DATABASE 
 | `STAGEENSA_DB_URL` | URL JDBC. Exemple local `jdbc:mysql://localhost:3306/stageensa?connectionTimeZone=UTC`. En production, configurer TLS avec vérification d’identité selon le serveur MySQL. |
 | `STAGEENSA_DB_USER`, `STAGEENSA_DB_PASSWORD` | Identifiants du compte MySQL dédié. |
 | `STAGEENSA_UPLOAD_DIR` | Répertoire privé persistant accessible en lecture et en écriture à l’utilisateur Java. |
+| `STAGEENSA_PUBLIC_URL` | URL publique facultative du portail. Elle fournit des liens absolus dans les courriels de convocation. Le lien interne au dossier reste disponible dans l’application. |
 | `SERVER_PORT`, `SERVER_CONTEXT_PATH` | Port et préfixe URL facultatifs. Par défaut, port 8080 à la racine. |
 | `SPRING_PROFILES_ACTIVE` | `dev` par défaut. Utiliser `prod` derrière HTTPS pour imposer le cookie Secure et désactiver OpenAPI. |
 | `STAGEENSA_SMTP_HOST`, `STAGEENSA_SMTP_PORT` | Serveur SMTP et port. Activer l’envoi avec `STAGEENSA_MAIL_ENABLED=true`. |

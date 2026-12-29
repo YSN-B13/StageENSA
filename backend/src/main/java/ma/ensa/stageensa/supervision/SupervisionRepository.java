@@ -28,6 +28,12 @@ class SupervisionRepository {
                 """, (rs, row) -> reportRow(rs), conventionId);
     }
 
+    Instant lastReportAt(Long conventionId) {
+        var timestamp = jdbc.queryForObject(
+                "select max(depose_le) from rapport_avancement where convention_id=?", Timestamp.class, conventionId);
+        return timestamp == null ? null : timestamp.toInstant();
+    }
+
     Optional<ReportRow> report(Long id) {
         return jdbc.query("SELECT * FROM rapport_avancement WHERE id = ?", (rs, row) -> reportRow(rs), id)
                 .stream().findFirst();

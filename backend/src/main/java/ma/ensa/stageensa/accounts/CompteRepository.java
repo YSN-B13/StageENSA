@@ -9,7 +9,6 @@ import org.springframework.data.jpa.repository.Query;
 public interface CompteRepository extends JpaRepository<Compte, Long> {
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     Optional<Compte> findOneById(Long id);
-    boolean existsByIdAndActifTrueAndSessionRevision(Long id, long sessionRevision);
 
     Optional<Compte> findByEmailIgnoreCase(String email);
     boolean existsByEmailIgnoreCase(String email);

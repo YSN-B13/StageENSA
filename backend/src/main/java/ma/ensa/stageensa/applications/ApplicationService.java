@@ -4,6 +4,7 @@ import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import ma.ensa.stageensa.accounts.*;
 import ma.ensa.stageensa.audit.AuditService;
 import ma.ensa.stageensa.common.*;
@@ -93,8 +94,18 @@ public class ApplicationService {
     @Transactional(readOnly = true)
     public Page<ApplicationDtos.View> list(CustomUserDetails user, ApplicationStatus status, Long offerId, Pageable page) {
         var scope = scope(user);
-        return applications.scopedList(scope.student(), scope.company(), scope.track(), status, offerId,
-                PageRequest.of(page.getPageNumber(), Math.min(50, page.getPageSize()))).map(a -> view(a, user));
+        var result = applications.scopedList(scope.student(), scope.company(), scope.track(), status, offerId,
+                PageRequest.of(page.getPageNumber(), Math.min(50, page.getPageSize())));
+        if (result.isEmpty()) return result.map(a -> view(a, user));
+        var ids = result.getContent().stream().map(Application::getId).toList();
+        var interviewsByApplication = interviews.findByApplicationIdIn(ids).stream()
+                .collect(Collectors.toMap(Interview::applicationId, Interview::view));
+        var conventionsByApplication = conventions.applicationReferences(ids).stream()
+                .collect(Collectors.toMap(DraftConventionRepository.ApplicationReference::getApplicationId,
+                        DraftConventionRepository.ApplicationReference::getConventionId));
+        var now = clock.now();
+        return result.map(a -> view(a, interviewsByApplication.get(a.getId()),
+                conventionsByApplication.get(a.getId()), now));
     }
 
     @Transactional(readOnly = true)
@@ -276,18 +287,22 @@ public class ApplicationService {
     }
 
     private ApplicationDtos.View view(Application a, CustomUserDetails user) {
-        var offer = a.getOffer();
-        var history = a.getEnrollment();
-        var student = history.getEtudiant().getCompte();
         var interview = interviews.findByApplicationId(a.getId()).map(Interview::view).orElse(null);
         Long conventionId = a.getStatut() == ApplicationStatus.CONFIRMEE
                 ? conventions.findByApplicationId(a.getId()).map(DraftConvention::getId).orElse(null) : null;
+        return view(a, interview, conventionId, clock.now());
+    }
+
+    private ApplicationDtos.View view(Application a, ApplicationDtos.InterviewView interview, Long conventionId, Instant now) {
+        var offer = a.getOffer();
+        var history = a.getEnrollment();
+        var student = history.getEtudiant().getCompte();
         return new ApplicationDtos.View(a.getId(), offer.getId(), offer.getTitre(), offer.getEntreprise().getRaisonSociale(),
                 a.getTypeOffre(), student.getPrenom() + " " + student.getNom(), history.getFiliere().getLibelle(),
                 history.getAnneeUniversitaire().getLibelle(), a.getStatut(), a.getMessage(), a.getMotifRefus(),
                 a.getCvNom(), a.getLettreNom(), interview, a.getCreatedAt(), a.getAcceptedAt(),
-                a.getConfirmationDeadline(), a.getConfirmedAt(), a.isExpired(clock.now()),
-                offer.getAnneeUniversitaire().isCloturee(), conventionId);
+                a.getConfirmationDeadline(), a.getConfirmedAt(), a.isExpired(now),
+                offer.getAnneeUniversitaire().isCloturee(), a.getStatut() == ApplicationStatus.CONFIRMEE ? conventionId : null);
     }
 
     private void notifyExpiration(Application a) {

@@ -5,7 +5,7 @@ import { origin, password } from './http-check.mjs'
 
 const require = createRequire(new URL('../../../frontend/package.json', import.meta.url))
 const { chromium } = require('playwright')
-const output = 'private/phase81-browser'
+const output = process.env.STAGEENSA_QA_BROWSER_OUTPUT ?? 'private/phase81-browser'
 await mkdir(output, { recursive: true })
 const roles = [
   ['coord.iid','Indicateurs de la filière'],
@@ -21,14 +21,35 @@ const formats = [
 ]
 const browser = await chromium.launch({ executablePath:process.env.BROWSER_EXECUTABLE })
 
-async function login(page, user) {
-  await page.goto(origin)
-  await page.getByLabel('Adresse e-mail').fill(user + '@example.test')
+async function login(page, user, route = '') {
+  await page.goto(origin + (route ? '/#' + route : ''))
+  await page.getByLabel('Adresse e-mail').fill(user.includes('@') ? user : user + '@example.test')
   await page.getByLabel('Mot de passe').fill(password)
   const loginResponse = page.waitForResponse(response => response.url() === origin + '/api/v1/auth/login')
   await page.getByRole('button',{name:'Se connecter',exact:true}).click()
   assert.equal((await loginResponse).status(),200)
-  await page.waitForURL(url => url.hash === '#accueil')
+  await page.waitForURL(url => url.hash === '#' + (route || 'accueil'))
+}
+
+async function checkConvocation() {
+  const id = Number(process.env.STAGEENSA_QA_DEFENSE_ID)
+  const email = process.env.STAGEENSA_QA_STUDENT_EMAIL
+  assert.ok(Number.isSafeInteger(id) && id > 0 && email?.endsWith('@example.test'))
+  const route = 'soutenances/' + id
+  const page = await browser.newPage()
+  try {
+    await login(page, email, route)
+    await page.getByRole('heading', {name:'Jury',exact:true}).waitFor()
+    await page.goto(origin + '/#notifications')
+    const link = page.getByRole('link', {name:'Ouvrir le dossier de soutenance'})
+    await link.waitFor()
+    assert.equal(await link.getAttribute('href'), '#' + route)
+    await link.click()
+    await page.waitForURL(url => url.hash === '#' + route)
+    await page.getByRole('heading', {name:'Jury',exact:true}).waitFor()
+    await page.screenshot({path:output + '/convocation-pfe.png',fullPage:true})
+    console.log('PASS accès au dossier depuis le lien de convocation avant et après connexion')
+  } finally { await page.close() }
 }
 
 async function download(page, label) {
@@ -78,6 +99,41 @@ async function inspectDossiers() {
     assert.match(await download(coordination,'Soutenances (CSV)'),/\.csv$/i)
     console.log('PASS export CSV de la coordination GI sur année archivée')
   } finally { await coordination.close() }
+
+  const teacher = await browser.newPage()
+  try {
+    await login(teacher, 'enseignant.01')
+    const response = await teacher.request.get(origin + '/api/v1/conventions')
+    assert.equal(response.status(), 200)
+    const dossiers = (await response.json()).content.filter(item => item.statut === 'SIGNEE')
+    assert.ok(dossiers.length >= 2)
+    const active = dossiers.find(item => !item.anneeArchivee)
+    assert.ok(active)
+    await teacher.goto(origin + '/#conventions/' + active.id)
+    const form = teacher.locator('article').filter({has:teacher.getByRole('button', {name:'Ajouter le commentaire'})}).first()
+    const comment = 'Observations de recette sur le suivi et la validation des mesures.'
+    await form.getByLabel('Commentaire').fill(comment)
+    const saved = teacher.waitForResponse(reply => /\/reports\/\d+\/comments$/.test(reply.url()) && reply.request().method() === 'POST')
+    await form.getByRole('button', {name:'Ajouter le commentaire'}).click()
+    assert.ok((await saved).ok())
+    const savedComment = teacher.locator('blockquote').filter({hasText:comment}).first()
+    await savedComment.waitFor()
+    await teacher.reload()
+    await savedComment.waitFor()
+    const another = dossiers.find(item => item.id !== active.id)
+    await teacher.goto(origin + '/#conventions/' + another.id)
+    await teacher.getByRole('heading', {name:'Suivi du stage'}).waitFor()
+    const gi = await browser.newPage()
+    try {
+      await login(gi, 'etudiant.27')
+      const blocked = gi.waitForResponse(reply => new URL(reply.url()).pathname === '/api/v1/conventions/' + active.id)
+      await gi.goto(origin + '/#conventions/' + active.id)
+      assert.ok([403,404].includes((await blocked).status()))
+      await gi.getByRole('alert').first().waitFor()
+      await gi.screenshot({path:output + '/convention-tiers-refusee.png',fullPage:true})
+    } finally { await gi.close() }
+    console.log('PASS commentaire persistant de l’encadrant, lecture d’un second dossier et accès tiers refusé')
+  } finally { await teacher.close() }
 }
 
 async function publishSharedOffer() {
@@ -171,7 +227,7 @@ async function publishSharedOffer() {
 }
 
 async function archiveYear() {
-  assert.equal(origin, 'http://127.0.0.1:38081')
+  assert.ok(['http://127.0.0.1:38081', 'http://127.0.0.1:38082'].includes(origin))
   for (const loginName of ['coord.gi','coord.iid']) {
     const page = await browser.newPage()
     try {
@@ -237,6 +293,7 @@ try {
   if (process.env.STAGEENSA_QA_BROWSER_DETAILS === 'oui') await inspectDossiers()
   else if (process.env.STAGEENSA_QA_BROWSER_DETAILS === 'publication') await publishSharedOffer()
   else if (process.env.STAGEENSA_QA_BROWSER_DETAILS === 'archive') await archiveYear()
+  else if (process.env.STAGEENSA_QA_BROWSER_DETAILS === 'convocation') await checkConvocation()
   else await checkLayouts()
 } finally {
   await browser.close()

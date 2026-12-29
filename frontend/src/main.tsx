@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
-import { api, apiUrl, ApiError } from './api'
+import { api, apiUrl, ApiError, noticeContent } from './api'
 import type { AcademicYear, Account, Audit, Choice, Notice, Page, Profile, Role, Status } from './api'
 import { Feedback, Field, Loading, Paged, TableScroll, useAction, useData } from './ui'
 import { ApplicationsPage, OfferPage } from './internships'
@@ -178,14 +178,19 @@ function Notifications({ refresh }: { refresh: () => void }) {
   const action = useAction({ toast: true })
   return <section className="card">{action.feedback}
     <Paged result={result} page={page} setPage={setPage} empty="Vous n’avez aucune notification.">{items => <ul className="notices">
-      {items.map(item => <li key={item.id} data-unread={!item.lu}><div><strong>{item.titre}</strong>
+      {items.map(item => {
+        const content = noticeContent(item)
+        return <li key={item.id} data-unread={!item.lu}><div><strong>{item.titre}</strong>
         {!item.lu && <span className="badge en_attente">Non lue</span>}
-        <p>{item.message}</p><small><time dateTime={item.createdAt}>{date(item.createdAt)}</time></small></div>
+        <p>{content.text}</p>
+        {content.href && <p><a href={content.href}>Ouvrir le dossier de soutenance</a></p>}
+        <small><time dateTime={item.createdAt}>{date(item.createdAt)}</time></small></div>
         {!item.lu && <button className="secondary" disabled={action.busy} onClick={() => void action.run(async () => {
           await api(`/notifications/${item.id}/read`, 'POST')
           setRevision(value => value + 1)
           refresh()
-        }, 'Notification marquée comme lue.')}>Marquer comme lue</button>}</li>)}
+        }, 'Notification marquée comme lue.')}>Marquer comme lue</button>}</li>
+      })}
     </ul>}</Paged>
   </section>
 }
@@ -435,7 +440,7 @@ function App() {
   if (profile === undefined) return <main className="card startup"><Loading>Connexion au service…</Loading></main>
   if (profile === null) return <PublicPage key={route} route={route} onLogin={value => {
     setProfile(value)
-    window.location.hash = 'accueil'
+    window.location.hash = /^soutenances\/[1-9]\d*$/.test(route) ? route : 'accueil'
   }} />
   return <Workspace profile={profile} route={route} update={setProfile} onLogout={() => {
     setProfile(null)

@@ -1,5 +1,6 @@
 package ma.ensa.stageensa.supervision;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import ma.ensa.stageensa.accounts.Role;
@@ -59,6 +60,13 @@ public class SupervisionService {
         return new SupervisionDtos.Followup(due, details.dateFin().plusDays(c.getDelaiRapports()),
                 due != null && today().isAfter(due), reports.stream().map(this::report).toList(),
                 repository.evaluation(id).orElse(null));
+    }
+
+    @Transactional(readOnly = true)
+    public LocalDate nextReportDeadline(Long id, CustomUserDetails user) {
+        var convention = access.read(id, user);
+        convention.require(ConventionStatus.SIGNEE);
+        return deadline(convention, dossiers.effective(convention), repository.lastReportAt(id));
     }
 
     public SupervisionDtos.Report upload(Long id, CustomUserDetails user, SupervisionDtos.ReportInput data, MultipartFile file) {
@@ -156,7 +164,11 @@ public class SupervisionService {
 
     private LocalDate deadline(DraftConvention c, ConventionDtos.Details details,
             List<SupervisionRepository.ReportRow> reports) {
-        LocalDate last = reports.isEmpty() ? null : LocalDate.ofInstant(reports.getFirst().deposited(), OfferService.MOROCCO);
+        return deadline(c, details, reports.isEmpty() ? null : reports.getFirst().deposited());
+    }
+
+    private LocalDate deadline(DraftConvention c, ConventionDtos.Details details, Instant lastReport) {
+        LocalDate last = lastReport == null ? null : LocalDate.ofInstant(lastReport, OfferService.MOROCCO);
         return ProgressPolicy.nextDeadline(details.dateDebut(), details.dateFin(), last, c.getPeriodiciteRapports());
     }
 

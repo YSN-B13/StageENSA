@@ -7,7 +7,6 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import java.io.IOException;
 import java.util.List;
-import ma.ensa.stageensa.accounts.CompteRepository;
 import ma.ensa.stageensa.common.ApiErrorResponse;
 import ma.ensa.stageensa.common.ClockProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,6 +16,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -98,7 +98,7 @@ public class SecurityConfig {
             ClockProvider clockProvider,
             SessionRegistry sessionRegistry,
             SecurityContextRepository securityContextRepository,
-            CsrfTokenRepository csrfRepo, CompteRepository accounts) throws Exception {
+            CsrfTokenRepository csrfRepo, JdbcTemplate jdbc) throws Exception {
         http
             .cors(cors -> {})
             .csrf(csrf -> csrf
@@ -116,7 +116,11 @@ public class SecurityConfig {
                         throws ServletException, IOException {
                     var authentication = SecurityContextHolder.getContext().getAuthentication();
                     if (authentication != null && authentication.getPrincipal() instanceof CustomUserDetails user
-                            && !accounts.existsByIdAndActifTrueAndSessionRevision(user.getCompteId(), user.getSessionRevision())) {
+                            && !Boolean.TRUE.equals(jdbc.queryForObject("""
+                                    select exists (
+                                        select 1 from compte where id=? and actif=true and session_revision=?
+                                    )
+                                    """, Boolean.class, user.getCompteId(), user.getSessionRevision()))) {
                         var session = request.getSession(false);
                         if (session != null) session.invalidate();
                         SecurityContextHolder.clearContext();

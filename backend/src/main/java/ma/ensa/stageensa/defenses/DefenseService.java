@@ -1,10 +1,13 @@
 package ma.ensa.stageensa.defenses;
 
 import java.math.BigDecimal;
+import java.net.URI;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import ma.ensa.stageensa.accounts.CompteRepository;
 import ma.ensa.stageensa.accounts.CoordinateurRepository;
 import ma.ensa.stageensa.accounts.EnseignantRepository;
@@ -17,6 +20,7 @@ import ma.ensa.stageensa.notifications.NotificationService;
 import ma.ensa.stageensa.offers.OfferService;
 import ma.ensa.stageensa.parameters.ParametreService;
 import ma.ensa.stageensa.security.CustomUserDetails;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -26,6 +30,8 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 @Transactional(isolation = Isolation.READ_COMMITTED)
 public class DefenseService {
+    private static final DateTimeFormatter MEETING_DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu 'à' HH:mm", Locale.FRENCH)
+            .withZone(OfferService.MOROCCO);
     private final DefenseRepository repo;
     private final ConventionAccess conventions;
     private final ConventionService dossiers;
@@ -39,11 +45,13 @@ public class DefenseService {
     private final DefensePdf pdf;
     private final AuditService audit;
     private final NotificationService notifications;
+    private final String publicUrl;
 
     DefenseService(DefenseRepository repo, ConventionAccess conventions, ConventionService dossiers,
             EnseignantRepository teachers, CoordinateurRepository coordinators, CompteRepository accounts,
             ParametreService params, ClockProvider clock, TransactionalPdfStorage uploads, PdfStorageService storage,
-            DefensePdf pdf, AuditService audit, NotificationService notifications) {
+            DefensePdf pdf, AuditService audit, NotificationService notifications,
+            @Value("${stageensa.public-url:}") String publicUrl) {
         this.repo = repo;
         this.conventions = conventions;
         this.dossiers = dossiers;
@@ -57,6 +65,14 @@ public class DefenseService {
         this.pdf = pdf;
         this.audit = audit;
         this.notifications = notifications;
+        this.publicUrl = publicUrl.strip().replaceFirst("/+$", "");
+        if (!this.publicUrl.isEmpty()) {
+            var uri = URI.create(this.publicUrl);
+            if (!("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
+                    || uri.getHost() == null || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null) {
+                throw new IllegalArgumentException("L’URL publique de StageENSA doit désigner la racine de l’application.");
+            }
+        }
     }
 
     @Transactional(readOnly = true)
@@ -122,7 +138,10 @@ public class DefenseService {
                     teacher.equals(stage.supervisor()) ? "ENCADRANT" : functions.next());
         }
         audit.record("SOUTENANCE", stage.id(), "SOUTENANCE_PLANIFIEE", null, user.getCompteId());
-        notifyParticipants(id, stage, "SOUTENANCE_PLANIFIEE", "Consultez la date et la salle de la soutenance dans StageENSA.", "1");
+        String route = publicUrl.isEmpty() ? "#soutenances/" + id : publicUrl + "/#soutenances/" + id;
+        String message = "Soutenance de %s le %s (heure du Maroc), salle %s — %s.\nDossier : %s"
+                .formatted(stage.name(), MEETING_DATE.format(start), room.code(), room.building(), route);
+        notifyParticipants(id, stage, "SOUTENANCE_PLANIFIEE", message, "1");
         return view(repo.defense(id, false), stage, user);
     }
 

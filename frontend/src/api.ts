@@ -17,7 +17,14 @@ export type Profile = {
   enseignant: { specialite: string | null; departement: string | null } | null
   coordinateur: { filiereLibelle: string } | null
 }
-export type Notice = { id: number; titre: string; message: string; lu: boolean; createdAt: string }
+export type Notice = { id: number; typeEvenement: string; titre: string; message: string; lu: boolean; createdAt: string }
+
+export function noticeContent(notice: Notice) {
+  const route = notice.typeEvenement === 'SOUTENANCE_PLANIFIEE'
+    ? /\nDossier : (?:https?:\/\/[^\s#]+\/)?(#soutenances\/[1-9]\d*)$/.exec(notice.message)
+    : null
+  return route ? { text: notice.message.slice(0, route.index), href: route[1] } : { text: notice.message, href: null }
+}
 export type Account = {
   compteId: number; email: string; nom?: string; prenom?: string; actif: boolean
   entrepriseId?: number; raisonSociale?: string; statutValidation?: Status; motifRefus?: string

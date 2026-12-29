@@ -7,6 +7,7 @@ import java.util.Set;
 import ma.ensa.stageensa.offers.InternshipType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -58,6 +59,8 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
         """)
     List<Long> acceptedOfferIds(Long studentId, Long yearId, InternshipType type);
 
+    @EntityGraph(attributePaths = {"offer.entreprise", "offer.anneeUniversitaire", "enrollment.etudiant.compte",
+            "enrollment.filiere", "enrollment.anneeUniversitaire"})
     @Query("""
         select a from Application a
         where (:student is null or a.enrollment.etudiant.compte.id = :student)

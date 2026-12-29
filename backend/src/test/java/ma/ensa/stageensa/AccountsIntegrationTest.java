@@ -256,8 +256,16 @@ class AccountsIntegrationTest {
         assertEquals(1, notices.size());
         assertEquals(200, send(post(API + "/notifications/" + notices.get(0).path("id").asLong() + "/read"),
                 session, null).getResponse().getStatus());
-        var audit = json(mvc.perform(get(API + "/audit").session(coordinator)).andReturn()).path("content");
-        assertTrue(audit.findValuesAsText("decision").contains("REFUS_ENTREPRISE"));
+        long companyId = company.path("entrepriseId").asLong();
+        var audit = json(mvc.perform(get(API + "/audit")
+                .param("entiteType", "ENTREPRISE")
+                .param("decision", "REFUS_ENTREPRISE")
+                .param("size", "100")
+                .session(coordinator)).andReturn()).path("content");
+        assertTrue(java.util.stream.StreamSupport.stream(audit.spliterator(), false)
+                .anyMatch(entry -> entry.path("entiteId").asLong() == companyId
+                && entry.path("decision").asText().equals("REFUS_ENTREPRISE")
+                && entry.path("motif").asText().equals("Dossier incomplet")));
     }
 
     @Test

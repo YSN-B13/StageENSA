@@ -1,10 +1,22 @@
 import assert from 'node:assert/strict'
 import { afterEach, test, vi } from 'vitest'
-import { api, apiUrl, ApiError } from '../src/api.ts'
+import { api, apiUrl, ApiError, noticeContent } from '../src/api.ts'
 
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+})
+
+test('turns a defense notice into a local dossier link and retains old notices', () => {
+  const typeEvenement = 'SOUTENANCE_PLANIFIEE'
+  const text = 'Le 15/01/2027 à 10:00, salle A-112.'
+  for (const target of ['#soutenances/12', 'https://stage.example.test/ens/#soutenances/12']) {
+    assert.deepEqual(noticeContent({ typeEvenement, message: text + '\nDossier : ' + target }),
+      { text, href: '#soutenances/12' })
+  }
+  assert.deepEqual(noticeContent({ typeEvenement, message: text }), { text, href: null })
+  const unrelated = text + '\nDossier : #offres/12'
+  assert.deepEqual(noticeContent({ typeEvenement, message: unrelated }), { text: unrelated, href: null })
 })
 
 test('uses the current HTTP context and sends a fresh CSRF token on mutation', async () => {

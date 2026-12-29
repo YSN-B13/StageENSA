@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { origin, password, Session } from './http-check.mjs'
 
-assert.equal(origin, 'http://127.0.0.1:38082', 'Utiliser la recette Compose isolée')
+assert.ok(['http://127.0.0.1:38082', 'http://127.0.0.1:38084'].includes(origin), 'Utiliser un environnement isolé de recette')
 const company = new Session()
 const coordinator = new Session()
 const student = new Session()
@@ -83,3 +83,26 @@ const downloaded = await call(student, 'GET', report + '/pdf', null, 200)
 assert.ok(downloaded.equals(paddedPdf(limit)))
 await call(company, 'GET', report + '/pdf', null, [403,404])
 console.log(JSON.stringify({ pass: true, conventionId: id, rejectedBytes: limit + 1, downloadedBytes: downloaded.length }))
+
+if (process.env.STAGEENSA_QA_CHECK_CONVOCATION === 'oui') {
+  const teachers = await call(coordinator, 'GET', internship + '/supervisors', null, 200)
+  const room = (await call(coordinator, 'GET', '/rooms', null, 200)).find(item => item.disponible)
+  assert.ok(room && teachers.length >= 3)
+  const jurors = [teacher, ...teachers.filter(item => item.id !== teacher.id)].slice(0, 3)
+  const day = new Date(dates.dateFin + 'T10:00:00Z')
+  day.setUTCDate(day.getUTCDate() + 10)
+  const schedule = { conventionId: id, salleId: room.id, dateHeureDebut: day.toISOString(), juryIds: jurors.map(item => item.id) }
+  const defense = await post(coordinator, '/defenses', schedule, 201)
+  assert.deepEqual(defense.jury.map(item => item.fonction).sort(), ['ENCADRANT', 'PRESIDENT', 'RAPPORTEUR'])
+  const route = '#soutenances/' + defense.id
+  const notifyStudent = (await call(student, 'GET', '/notifications?size=100', null, 200)).content
+    .filter(item => item.typeEvenement === 'SOUTENANCE_PLANIFIEE' && item.message.endsWith(route))
+  assert.equal(notifyStudent.length, 1)
+  assert.match(notifyStudent[0].message, /11\/06\/2027 à \d{2}:\d{2} \(heure du Maroc\)/)
+  assert.ok(notifyStudent[0].message.includes(room.code) && notifyStudent[0].message.includes(room.batiment))
+  const other = (await call(company, 'GET', '/notifications?size=100', null, 200)).content
+  assert.ok(other.every(item => !item.message.endsWith(route)))
+  await post(coordinator, '/defenses', schedule, 409)
+  console.log(JSON.stringify({ pass: true, defenseId: defense.id, studentEmail: email,
+    jury: defense.jury.map(({ enseignantId, fonction }) => ({ enseignantId, fonction })), salle: room.code }))
+}

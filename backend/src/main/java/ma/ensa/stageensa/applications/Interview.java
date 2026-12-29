@@ -29,6 +29,10 @@ class Interview {
         lieuOuLien = request.lieuOuLien().strip();
     }
 
+    Long applicationId() {
+        return application.getId();
+    }
+
     ApplicationDtos.InterviewView view() {
         return new ApplicationDtos.InterviewView(dateHeure, modalite, lieuOuLien);
     }

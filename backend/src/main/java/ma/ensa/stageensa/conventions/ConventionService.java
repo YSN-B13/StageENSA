@@ -1,6 +1,8 @@
 package ma.ensa.stageensa.conventions;
 
 import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import ma.ensa.stageensa.accounts.*;
 import ma.ensa.stageensa.audit.AuditService;
@@ -63,12 +65,19 @@ public class ConventionService {
     @Transactional(readOnly = true)
     public Page<ConventionDtos.View> list(CustomUserDetails user, ConventionStatus status, Pageable page) {
         Long id = user.getCompteId();
-        return conventions.scoped(user.getRole() == Role.ETUDIANT ? id : null,
+        var result = conventions.scoped(user.getRole() == Role.ETUDIANT ? id : null,
                 user.getRole() == Role.ENTREPRISE ? id : null,
                 user.getRole() == Role.COORDINATEUR ? access.track(user) : null,
                 user.getRole() == Role.ENSEIGNANT ? id : null,
-                status, PageRequest.of(page.getPageNumber(), Math.min(page.getPageSize(), 50)))
-                .map(c -> view(c, effective(c)));
+                status, PageRequest.of(page.getPageNumber(), Math.min(page.getPageSize(), 50)));
+        if (result.isEmpty()) return result.map(c -> view(c, c.original()));
+        var ids = result.getContent().stream().map(DraftConvention::getId).toList();
+        var effectiveById = new HashMap<Long, ConventionDtos.Details>();
+        for (var amendment : amendments.findByConventionIdInAndStatutOrderByDecidedAtDescIdDesc(ids, Avenant.Status.APPROUVEE)) {
+            effectiveById.putIfAbsent(amendment.conventionId, amendment.details());
+        }
+        var withDocument = new HashSet<>(signedDocuments.conventionIdsWithDocument(ids));
+        return result.map(c -> view(c, effectiveById.getOrDefault(c.getId(), c.original()), withDocument.contains(c.getId())));
     }
 
     @Transactional(readOnly = true)
@@ -248,6 +257,10 @@ public class ConventionService {
     }
 
     private ConventionDtos.View view(DraftConvention c, ConventionDtos.Details data) {
+        return view(c, data, signedDocuments.existsByConventionId(c.getId()));
+    }
+
+    private ConventionDtos.View view(DraftConvention c, ConventionDtos.Details data, boolean hasSignedDocument) {
         var application = c.getApplication();
         var enrollment = application.getEnrollment();
         return new ConventionDtos.View(c.getId(), application.getId(), c.numero, c.getStatut(),
@@ -256,7 +269,7 @@ public class ConventionService {
                 application.getOffer().getEntreprise().getRaisonSociale(), application.getOffer().getTypeOffre().name(),
                 data, c.tuteur == null ? null : tutor(c.tuteur), c.encadrant == null ? null : c.encadrant.getId(),
                 c.encadrant == null ? null : name(c.encadrant.getCompte()), c.motifDecision, c.pdfValide != null,
-                signedDocuments.existsByConventionId(c.getId()), c.signeeLe, enrollment.getAnneeUniversitaire().isCloturee(),
+                hasSignedDocument, c.signeeLe, enrollment.getAnneeUniversitaire().isCloturee(),
                 c.periodiciteRapports, c.delaiRapports, null);
     }
 
