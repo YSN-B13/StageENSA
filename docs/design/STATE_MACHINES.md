@@ -65,3 +65,9 @@ Une convention signée conserve son dossier et ses PDF d’origine. Un avenant s
 Le rapport final du PFE signé précède la planification. À la fin du créneau, chaque juré peut enregistrer sa note. La première validation du PV exige toutes les notes et l’évaluation du tuteur. Le PV verrouille la saisie directe.
 
 Une correction motivée suit `A_TRAITER → APPROUVEE` ou `REFUSEE`. L’approbation enregistre une nouvelle version du PV. Chaque version précédente reste consultable dans son périmètre autorisé. L’archivage rend le dossier accessible en lecture seule.
+## Précisions des cycles en Phase 8.2
+
+- Étudiant. Une inscription commence en `EN_ATTENTE`. La filière décide `VALIDE` ou `REFUSE`. Après correction, le titulaire d’un dossier refusé peut le soumettre à nouveau.
+- Recrutement. Une demande entreprise ou une décision de publication évolue dans sa filière de `EN_ATTENTE` à `VALIDEE` ou `REFUSEE`. La première publication approuvée rend l’offre visible dans la filière correspondante. Les places restent communes.
+- Entretien. `PLANIFIE` peut être annulé ou replanifié. `ANNULE` peut revenir à `PLANIFIE` sur replanification. `REALISE` et `ABSENT` sont constatés après l’heure prévue et sont définitifs pour ce rendez-vous. La candidature peut être acceptée en cas de réalisation, ou refusée avec motif après réalisation ou absence.
+- Convention. Quand elle est `VALIDEE`, chaque version peut recevoir les approbations des trois parties. La dernière approbation déclenche le passage à `SIGNEE` lorsque les contrôles RG27 et RG31 réussissent. Le dépôt et la validation manuels restent disponibles.

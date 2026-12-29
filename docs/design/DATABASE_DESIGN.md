@@ -74,3 +74,12 @@
 | Confirmation simultanée de plusieurs stages (`RG22`, `RG23`, `RG24`) | `UNIQUE (candidature_id)` sur `convention` | Verrou pessimiste sur `etudiant`, puis sur les offres concernées (triées par `offre.id` croissant pour éviter deadlock), annulation des autres + création atomique de `convention`. |
 | Attribution concurrente d'un encadrant (`RG32`) | — | Verrou pessimiste `FOR UPDATE` sur `enseignant` avant `COUNT` des stages de l'année et affectation. |
 | Planification concurrente de soutenances (`RG40`) | `UNIQUE (soutenance_id, enseignant_id)` | Verrou pessimiste dans un ordre déterministe (`salle` puis les 3 `enseignant` triés par `id` croissant) avant contrôle de chevauchement `[debut, fin[`. |
+## Migrations de la Phase 8.2
+
+| Version | Évolution et reprise |
+|---|---|
+| V8 | Journal des nominations et sérialisation des opérations du CLI local. |
+| V9 | Statut de validation étudiant et historique. Les comptes antérieurs gardent leurs droits sans décision nominative ajoutée. |
+| V10 | Autorisations par entreprise et filière, décisions par offre, révision et filière. Les données rétrocompatibles sont marquées `HERITEE`. |
+| V11 | État et révision du rendez-vous, journal des modifications. Aucune réalisation ou absence historique n’est attribuée. |
+| V12 | Versions du PDF avec empreinte, approbations uniques par version et rôle, identification de la version associée au dépôt manuel. Les PDF déjà validés sont conservés en version 1. |

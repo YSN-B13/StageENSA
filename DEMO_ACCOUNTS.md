@@ -18,3 +18,9 @@ Mot de passe fictif commun `StageENSA-Fictif-2027!`.
 | `entreprise.09@example.test` | Safranis Agro Systèmes, Meknès | Suivre le recrutement et les stages de la filière GI. |
 | `entreprise.14@example.test` | Bab Ocean Studio, Essaouira | Consulter le motif du refus de validation. |
 | `entreprise.15@example.test` | Sebou Services Cartographiques, Kénitra | Consulter le compte en attente de validation. |
+## Scénarios des extensions 8.2
+
+- Coordinateurs fictifs `coord.iid@example.test` et `coord.gi@example.test` pour comparer l’examen des demandes et les tableaux de bord par filière.
+- Étudiants fictifs `etudiant.07@example.test` et `etudiant.27@example.test` pour vérifier l’accès aux offres approuvées dans la bonne filière.
+- Entreprise fictive `entreprise.05@example.test` pour soumettre une offre commune.
+- Étudiant fictif `etudiant.12@example.test`, entreprise fictive `entreprise.08@example.test` et coordinateur IID pour un scénario d’approbation sur une copie dédiée.

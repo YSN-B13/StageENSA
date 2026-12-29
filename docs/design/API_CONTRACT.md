@@ -135,3 +135,10 @@ de réservations et confirmations sont réservés à l’entreprise propriétair
 | `GET` | `/api/v1/audit` | Journal des validations (`F7.5`, `RG45`) | `COORDINATEUR` | Pagination, filtres `entiteType, decision` |
 | `GET` / `PUT` | `/api/v1/parameters` et `/api/v1/parameters/{cle}` | Paramètres numériques (`RG46`) | Coordinateur | `{valeurNumerique}`, les poids du jury et du tuteur restent complémentaires |
 | `POST` | `/api/v1/academic-years/{id}/close` | Clôturer l’année commune (`RG48`) | Coordinateur désigné par configuration | `{motif}`, passage à la lecture seule |
+## Contrats des extensions 8.2
+
+- Les dossiers étudiants sont accessibles à leur titulaire dans son profil et au coordinateur de la filière dans la gestion des comptes. L’état de validation est distinct de l’activation et une décision concurrente échoue en HTTP 409.
+- À l’inscription entreprise, `filiereIds` contient les filières demandées. `GET /api/v1/profile/me/recruitment` retourne les autorisations et `POST /api/v1/profile/me/recruitment` prend `{filiereId}`. Les décisions de publication s’appliquent à la filière du coordinateur authentifié.
+- `POST /api/v1/applications/{id}/interview/reschedule` prend la révision actuelle et les nouvelles modalités. Les actions `cancel`, `complete` et `absent` prennent la révision. `GET /api/v1/applications/{id}/interview/history` retourne les révisions du rendez-vous.
+- `GET /api/v1/conventions/{id}/approvals` retourne les versions et leurs preuves. `POST` sur cette route prend la version, son empreinte SHA-256 et le consentement explicite. Le coordinateur peut publier une nouvelle version via `POST /api/v1/conventions/{id}/approval-versions`. Les variantes `pdf` et `final-pdf` sur `/approval-versions/{version}` sont réservées aux lecteurs de la convention.
+- `GET /api/v1/dashboard/coordinator?anneeId={id}` accepte `typeStage` parmi `STAGE_INITIATION`, `STAGE_ETE` et `PFE`. Le filtre d’année des exports CSV reste inchangé.

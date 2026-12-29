@@ -361,3 +361,8 @@ Les dates sont une proposition de planification, non un engagement de faisabilit
 ## 15. Démarrage dans Codex
 
 Lire `AGENTS.md`, le PDF académique, ce PRD et `PRODUCT_VISION.md`. Utiliser le Maven Wrapper et les commandes de vérification du README dans le périmètre de la tâche autorisée.
+## Extensions approuvées en Phase 8.2
+
+Le catalogue académique de 36 fonctionnalités et 48 règles conserve sa numérotation. La matrice EXT-01 à EXT-06 du rapport 8.2 suit séparément l’administration locale, la validation des étudiants, le recrutement par filière, le cycle des entretiens, l’approbation interne des conventions et le pilotage.
+
+L’arbitrage Q5 est révisé. Les autorisations d’une entreprise et les validations d’une offre sont indépendantes pour chaque filière. L’acceptation d’une candidature exige un entretien réalisé. Le refus motivé suit une réalisation ou une absence constatée après l’heure prévue. L’approbation interne s’ajoute au dépôt signé manuellement prévu par F4.5.

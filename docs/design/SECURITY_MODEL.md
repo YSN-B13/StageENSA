@@ -45,3 +45,8 @@ Le profil `prod` impose le cookie de session Secure et désactive OpenAPI. Les i
 - Requête sans jeton CSRF valide sur `POST`/`PUT`/`DELETE` → `403`.
 - Upload fichier `.exe`/`.html` renommé `.pdf` ou `.. /` dans le nom → `400`.
 - Mutation sur année clôturée (`RG48`) ou compte désactivé (`RG5`) → `409`/`401`.
+## Autorisations supplémentaires en Phase 8.2
+
+L’outil administratif s’exécute localement avec une cible MySQL explicite et vérifiée. Il utilise les permissions de l’opérateur MySQL et ne crée aucun rôle applicatif supplémentaire. Les mutations d’affectation et de révocation sont historisées.
+
+Le filtre de session vérifie l’activation et la révision du compte, ainsi que la validation métier pour les opérations réservées aux étudiants validés. Les décisions étudiants et recrutement sont restreintes à la filière du coordinateur. Les approbations de convention déduisent l’identité et le rôle de la session, contrôlent la filière ou la propriété du dossier et exigent un consentement explicite pour la version en vigueur. Une approbation est une preuve interne de consentement. Le document archivé et la convention signée sont en lecture seule.

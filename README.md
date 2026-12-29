@@ -139,3 +139,12 @@ Autres commandes :
 | `revoke` | E-mail du coordinateur, motif |
 
 La création du compte le laisse inactif jusqu’à l’affectation. Le remplacement active l’entrant et désactive le sortant dans une seule transaction. Le dernier coordinateur actif d’une filière est protégé. La révision de session est incrémentée lors de la désactivation et de la révocation. Le journal conserve le compte, la filière si applicable, l’opérateur système, l’horodatage et le motif. L’affectation cible un compte sans filière ou déjà rattaché à la même filière. Pour un changement de filière, créer et affecter un nouveau compte afin de conserver les rattachements historiques.
+## Extensions métier de la Phase 8.2
+
+L’administration des filières et des coordinateurs se fait avec le CLI local présenté dans ce document. Les coordinateurs examinent les dossiers étudiants et les demandes de recrutement de leur filière dans l’espace Comptes. Les entreprises suivent leurs autorisations par filière et les décisions de publication de chaque offre.
+
+Le seed peut être rejoué sur un schéma isolé `stageensa_demo_<suffixe>`. Le suffixe contient de 1 à 20 lettres minuscules ou chiffres. La procédure vérifie toujours l’UUID du serveur et l’absence de données dans la cible.
+
+L’entreprise peut replanifier ou annuler un entretien, puis constater sa réalisation ou une absence après l’heure prévue. La convention validée peut être approuvée par ses trois parties sur le même PDF, ou suivre le circuit de dépôt signé manuellement. Les tableaux de bord coordinateur proposent des filtres par année et type de stage. Les exports CSV conservent leur filtre par année.
+
+Avant le déploiement sur une base existante, vérifier V8 à V12 sur une copie, les empreintes documentaires et la restauration. Une sauvegarde et l’autorisation du propriétaire sont nécessaires pour migrer `stageensa_dev`.

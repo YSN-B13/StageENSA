@@ -221,3 +221,15 @@ Les preuves actives proviennent de Surefire, Failsafe sur MySQL, de la recette H
 | **RG46** | Admin/Paramètres | COORDINATEUR | Clé de paramètre, valeur numérique | Aucune constante métier codée en dur ; lecture dynamique depuis `parametre_config`. Validation de cohérence lors de la mise à jour (ex: min <= max, somme pondérations = 1.00). | `400` si valeur négative, min > max ou somme pondérations != 1. | `T-RG46` : modification d'un paramètre et vérification de son effet immédiat. **PROVISOIRE (Q11)** |
 | **RG47** | F7.3 | COORDINATEUR | `filiere_id`, `annee_id` | Taux de placement = `nb étudiants distincts avec convention SIGNEE / nb étudiants de la filière` pour l'année sélectionnée. | Si dénominateur = `0`, retourner `null` / "Non applicable" sans division par zéro. | `T-RG47` : étudiant avec 2 conventions compté 1 fois ; dénominateur nul. **PROVISOIRE** |
 | **RG48** | F7.3–F7.5 | COORDINATEUR | Année universitaire clôturée (`cloturee = true`) | Passage en lecture seule stricte de toutes les données rattachées à l'année clôturée ; consultation et export conservés. | `409`/`403` sur toute mutation (création, modification, suppression) d'une donnée d'année clôturée. | `T-RG48` : tentative de mutation sur année archivée refusée. **PROVISOIRE** |
+## Extensions de la Phase 8.2
+
+Les identifiants EXT suivent les évolutions approuvées séparément du catalogue de 84 exigences. Les preuves historiques de la Phase 8.1.1 sont conservées. Le [rapport 8.2](../reports/PHASE_08_02_REPORT.md) précise la couverture et le statut de la non-régression.
+
+| Extension | Exigences liées | Preuve de recette principale |
+|---|---|---|
+| EXT-01 | RG2, RG5, RG6, RG45 | CLI sur filière QA82, remplacement, verrou concurrent, révocation HTTP. |
+| EXT-02 | F1.1, F1.4, F1.6, RG1, RG5, RG6, RG44, RG45 | `scripts/qa/phase82/student-validation.mjs` et tests des comptes. |
+| EXT-03 | F1.2, F1.6, F2.1–F2.4, RG4, RG6, RG11, RG16, RG45 | `scripts/qa/phase82/recruitment-tracks.mjs` et décision simultanée sur deux filières. |
+| EXT-04 | F3.3–F3.4, RG18, RG20, RG21, RG44 | `scripts/qa/phase82/interviews.mjs` et tests de recrutement. |
+| EXT-05 | F4.3–F4.5, RG6, RG27, RG30, RG31, RG45, RG48 | `scripts/qa/phase82/convention-approvals.mjs`, Playwright et tests du circuit manuel. |
+| EXT-06 | F7.2–F7.4, RG6, RG47, RG48 | Oracle SQL et contrôle HTTP des tableaux de bord, plus filtre Playwright. |
