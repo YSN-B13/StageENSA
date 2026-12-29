@@ -7,6 +7,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import java.io.IOException;
 import java.util.List;
+import ma.ensa.stageensa.accounts.Role;
 import ma.ensa.stageensa.common.ApiErrorResponse;
 import ma.ensa.stageensa.common.ClockProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -115,20 +116,34 @@ public class SecurityConfig {
                 protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
                         throws ServletException, IOException {
                     var authentication = SecurityContextHolder.getContext().getAuthentication();
-                    if (authentication != null && authentication.getPrincipal() instanceof CustomUserDetails user
-                            && !Boolean.TRUE.equals(jdbc.queryForObject("""
-                                    select exists (
-                                        select 1 from compte where id=? and actif=true and session_revision=?
-                                    )
-                                    """, Boolean.class, user.getCompteId(), user.getSessionRevision()))) {
-                        var session = request.getSession(false);
-                        if (session != null) session.invalidate();
-                        SecurityContextHolder.clearContext();
-                        writeError(response, objectMapper, clockProvider, HttpStatus.UNAUTHORIZED,
-                                "SESSION_EXPIRED", "Session expirée.", request.getRequestURI());
-                        return;
+                    if (authentication != null && authentication.getPrincipal() instanceof CustomUserDetails user) {
+                        String validation = jdbc.query("""
+                                select coalesce(e.statut_validation,'-') from compte c
+                                left join etudiant e on e.compte_id=c.id
+                                where c.id=? and c.actif=true and c.session_revision=?
+                                """, rs -> rs.next() ? rs.getString(1) : null, user.getCompteId(), user.getSessionRevision());
+                        if (validation == null) {
+                            var session = request.getSession(false);
+                            if (session != null) session.invalidate();
+                            SecurityContextHolder.clearContext();
+                            writeError(response, objectMapper, clockProvider, HttpStatus.UNAUTHORIZED,
+                                    "SESSION_EXPIRED", "Session expirée.", request.getRequestURI());
+                            return;
+                        }
+                        if (user.getRole() == Role.ETUDIANT && !validation.equals("VALIDE") && studentBusinessPath(request)) {
+                            writeError(response, objectMapper, clockProvider, HttpStatus.FORBIDDEN,
+                                    "STUDENT_VALIDATION_REQUIRED", "Votre dossier étudiant doit être validé.", request.getRequestURI());
+                            return;
+                        }
                     }
                     chain.doFilter(request, response);
+                }
+
+                private boolean studentBusinessPath(HttpServletRequest request) {
+                    String path = request.getRequestURI().substring(request.getContextPath().length());
+                    return path.startsWith("/api/v1/") && !(path.startsWith("/api/v1/auth/")
+                            || path.startsWith("/api/v1/profile/") || path.startsWith("/api/v1/notifications")
+                            || path.startsWith("/api/v1/referentials/") || path.equals("/api/v1/health"));
                 }
             }, CsrfFilter.class)
             .sessionManagement(sm -> sm

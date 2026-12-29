@@ -70,6 +70,21 @@ public class AccountController {
         return accountService.listStudentsInCoordinatorScope(user.getCompteId(), pageable);
     }
 
+    @PostMapping("/students/{compteId}/approve")
+    public ResponseEntity<Void> approveStudent(@PathVariable Long compteId,
+            @AuthenticationPrincipal CustomUserDetails user) {
+        accountService.decideStudent(compteId, user.getCompteId(), null);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/students/{compteId}/reject")
+    public ResponseEntity<Void> rejectStudent(@PathVariable Long compteId,
+            @Valid @RequestBody AccountDtos.RejectReasonRequest request,
+            @AuthenticationPrincipal CustomUserDetails user) {
+        accountService.decideStudent(compteId, user.getCompteId(), request.motif().strip());
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/teachers")
     public ResponseEntity<AccountDtos.TeacherDto> createTeacher(
             @Valid @RequestBody AccountDtos.CreateTeacherRequest req,

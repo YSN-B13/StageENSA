@@ -1,5 +1,6 @@
 export type Role = 'ETUDIANT' | 'ENTREPRISE' | 'ENSEIGNANT' | 'COORDINATEUR'
 export type Status = 'EN_ATTENTE' | 'VALIDEE' | 'REFUSEE'
+export type StudentStatus = 'EN_ATTENTE' | 'VALIDE' | 'REFUSE'
 export type Choice = { id: number; libelle: string }
 export type AcademicYear = Choice & { active: boolean; cloturee: boolean }
 export type Page<T> = { content: T[]; page: { totalPages: number; number: number; totalElements: number } }
@@ -8,7 +9,7 @@ export type Profile = {
   etudiant: {
     etudiantId: number; numeroEtudiant: string; filiereLibelle: string; anneeEtude: number
     anneeUniversitaire: string; liensPro: string | null; hasCv: boolean
-    cvOriginalName: string | null; competences: Choice[]
+    cvOriginalName: string | null; competences: Choice[]; statutDossier: StudentStatus; motifDossier: string | null
   } | null
   entreprise: {
     raisonSociale: string; secteur: string; ville: string; responsableNom: string
@@ -29,6 +30,7 @@ export type Account = {
   compteId: number; email: string; nom?: string; prenom?: string; actif: boolean
   entrepriseId?: number; raisonSociale?: string; statutValidation?: Status; motifRefus?: string
   etudiantId?: number; hasCv?: boolean; numeroEtudiant?: string; departement?: string
+  statutDossier?: StudentStatus; motifDossier?: string | null
 }
 export type Audit = { id: number; entiteType: string; entiteId: number; decision: string; motif: string; createdAt: string; auteurCompteId: number }
 

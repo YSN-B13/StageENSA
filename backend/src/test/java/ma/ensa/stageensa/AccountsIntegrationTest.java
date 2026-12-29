@@ -162,6 +162,25 @@ class AccountsIntegrationTest {
     }
 
     @Test
+    void studentValidationRequiresTheOwnCoordinatorAndAllowsResubmission() throws Exception {
+        var student = register(filiere);
+        var session = login(student.path("email").asText());
+        var coordinator = coordinator();
+        var outside = coordinator(otherFiliere);
+        var path = API + "/accounts/students/" + student.path("id").asLong();
+        assertEquals(403, mvc.perform(get(API + "/dashboard/student").session(session)).andReturn().getResponse().getStatus());
+        assertEquals(403, send(post(path + "/approve"), outside, null).getResponse().getStatus());
+        assertEquals(204, send(post(path + "/reject"), coordinator,
+                Map.of("motif", "Compléter le dossier")).getResponse().getStatus());
+        assertEquals(409, send(post(path + "/approve"), coordinator, null).getResponse().getStatus());
+        var resubmission = send(post(API + "/profile/me/validation/resubmit"), session, null);
+        assertEquals(200, resubmission.getResponse().getStatus());
+        assertEquals("EN_ATTENTE", json(resubmission).path("etudiant").path("statutDossier").asText());
+        assertEquals(204, send(post(path + "/approve"), coordinator, null).getResponse().getStatus());
+        assertEquals(200, mvc.perform(get(API + "/dashboard/student").session(session)).andReturn().getResponse().getStatus());
+    }
+
+    @Test
     void sessionsAndStudentScopeAreEnforced() throws Exception {
         assertEquals(401, mvc.perform(get(API + "/auth/me")).andReturn().getResponse().getStatus());
         var student = register(filiere);

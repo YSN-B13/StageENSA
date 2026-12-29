@@ -14,6 +14,7 @@ const roles: Record<Role, string> = {
   ETUDIANT: 'Étudiant', ENTREPRISE: 'Entreprise', ENSEIGNANT: 'Enseignant', COORDINATEUR: 'Coordinateur',
 }
 const statuses: Record<Status, string> = { EN_ATTENTE: 'En attente', VALIDEE: 'Validée', REFUSEE: 'Refusée' }
+const studentStatuses = { EN_ATTENTE: 'En attente', VALIDE: 'Validé', REFUSE: 'Refusé' }
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Une erreur est survenue.'
 const formValues = (form: HTMLFormElement) => Object.fromEntries(new FormData(form))
 const date = (value: string) => new Intl.DateTimeFormat('fr-MA', {
@@ -54,7 +55,7 @@ function PublicPage({ route, onLogin }: { route: string; onLogin: (profile: Prof
     const data = student ? { ...values, filiereId: Number(values.filiereId),
       anneeUniversitaireId: Number(values.anneeUniversitaireId), anneeEtude: Number(values.anneeEtude) } : values
     void action.run(() => api(student ? '/auth/register/student' : '/auth/register/company', 'POST', data),
-      company ? 'Compte créé. Vous pouvez vous connecter et suivre sa validation.' : 'Compte créé. Vous pouvez vous connecter.')
+      'Compte créé. Vous pouvez vous connecter et suivre sa validation.')
   }
   return <div className="public-shell">
     <header className="public-header"><Brand /><a href="#connexion">Se connecter</a></header>
@@ -241,11 +242,16 @@ function Accounts({ section }: { section: 'students' | 'companies' | 'teachers' 
               <span className="muted">{item.email}{item.numeroEtudiant ? ` · ${item.numeroEtudiant}` : ''}</span></td>
             <td><span className="badge">{item.actif ? 'Actif' : 'Désactivé'}</span>
               {item.statutValidation && <Badge status={item.statutValidation} />}
-              {item.motifRefus && <p>{item.motifRefus}</p>}</td>
+              {item.statutDossier && <span className="badge">{studentStatuses[item.statutDossier]}</span>}
+              {(item.motifRefus ?? item.motifDossier) && <p>{item.motifRefus ?? item.motifDossier}</p>}</td>
             <td><div className="actions">
               {item.statutValidation === 'EN_ATTENTE' && <>
                 <button disabled={action.busy} onClick={() => void change(`/accounts/companies/${item.entrepriseId}/approve`)}>Valider</button>
                 <button className="secondary" disabled={action.busy} onClick={() => setReject(item)}>Refuser</button>
+              </>}
+              {item.statutDossier === 'EN_ATTENTE' && item.actif && <>
+                <button disabled={action.busy} onClick={() => void change(`/accounts/students/${item.compteId}/approve`)}>Valider le dossier</button>
+                <button className="secondary" disabled={action.busy} onClick={() => setReject(item)}>Refuser le dossier</button>
               </>}
               <button className="secondary" disabled={action.busy} onClick={() => void change(
                 `/accounts/${item.compteId}/${item.actif ? 'deactivate' : 'activate'}`,
@@ -257,10 +263,12 @@ function Accounts({ section }: { section: 'students' | 'companies' | 'teachers' 
       </TableScroll>}</Paged>
     </section>
     {reject && <dialog aria-labelledby="refusal-title" ref={node => { if (node && !node.open) node.showModal() }} onCancel={() => setReject(null)}>
-      <h2 id="refusal-title">Refuser {reject.raisonSociale}</h2>
+      <h2 id="refusal-title">Refuser {reject.raisonSociale ?? `${reject.prenom} ${reject.nom}`}</h2>
       <form onSubmit={event => {
         event.preventDefault()
-        void change(`/accounts/companies/${reject.entrepriseId}/reject`, formValues(event.currentTarget))
+        const path = section === 'students' ? `/accounts/students/${reject.compteId}/reject` :
+          `/accounts/companies/${reject.entrepriseId}/reject`
+        void change(path, formValues(event.currentTarget))
       }}>
         <label>Motif du refus<textarea name="motif" required maxLength={500} /></label>
         {action.feedback}
@@ -302,7 +310,8 @@ function Workspace({ profile, route, update, onLogout }: {
   const conventionNav = ['conventions', profile.role === 'ENSEIGNANT' ? 'Stages encadrés'
     : profile.role === 'COORDINATEUR' ? 'Conventions et suivi' : 'Mes conventions']
   const defenseNav = profile.role === 'ENTREPRISE' ? [] : [['soutenances', 'Soutenances']]
-  const nav = [...navigation, ...recruitmentNav, conventionNav, ...defenseNav,
+  const restrictedStudent = profile.etudiant && profile.etudiant.statutDossier !== 'VALIDE'
+  const nav = restrictedStudent ? [...navigation] : [...navigation, ...recruitmentNav, conventionNav, ...defenseNav,
     ...(profile.role === 'COORDINATEUR' ? [...coordination, ['parametres', 'Paramètres']] : [])]
   const [section, resource] = route.split('/')
   const current = nav.find(item => item[0] === section) ?? nav[0]
@@ -391,7 +400,22 @@ function Workspace({ profile, route, update, onLogout }: {
           </div>
           {profile.entreprise?.motifRefus && <div className="alert">{profile.entreprise.motifRefus}</div>}
         </header> : <header className="page-heading"><h1>{current[1]}</h1></header>}
-        {current[0] === 'accueil' && profile.role === 'ETUDIANT' && <StudentDashboard />}
+        {current[0] === 'accueil' && profile.etudiant && (restrictedStudent ?
+          <section className="card">
+            <h2>Dossier étudiant</h2>
+            <p>{studentStatuses[profile.etudiant.statutDossier]}</p>
+            {profile.etudiant.motifDossier && <p className="alert">{profile.etudiant.motifDossier}</p>}
+            <p>Consultez votre profil pour vérifier et compléter les informations de votre dossier.</p>
+            {action.feedback}
+            <div className="actions">
+              <button disabled={action.busy} onClick={() => void action.run(async () => {
+                update(await api<Profile>('/auth/me'))
+              })}>Actualiser le statut</button>
+              {profile.etudiant.statutDossier === 'REFUSE' && <button disabled={action.busy} onClick={() => void action.run(async () => {
+                update(await api<Profile>('/profile/me/validation/resubmit', 'POST'))
+              }, 'Dossier soumis à nouveau.')}>Soumettre à nouveau</button>}
+            </div>
+          </section> : <StudentDashboard />)}
         {current[0] === 'accueil' && profile.role === 'ENTREPRISE' && <CompanyDashboard />}
         {current[0] === 'accueil' && profile.role === 'ENSEIGNANT' && <TeacherDashboard />}
         {current[0] === 'accueil' && profile.role === 'COORDINATEUR' && <CoordinatorDashboard />}

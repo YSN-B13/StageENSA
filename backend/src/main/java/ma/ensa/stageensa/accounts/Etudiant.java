@@ -2,6 +2,8 @@ package ma.ensa.stageensa.accounts;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -18,6 +20,7 @@ import ma.ensa.stageensa.referentials.Competence;
 @Entity
 @Table(name = "etudiant")
 public class Etudiant {
+    public enum Validation { EN_ATTENTE, VALIDE, REFUSE }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -39,6 +42,14 @@ public class Etudiant {
     @Column(name = "liens_pro", length = 500)
     private String liensPro;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "statut_validation", nullable = false, length = 16)
+    private Validation statutValidation = Validation.VALIDE;
+    @Column(name = "motif_validation", length = 500)
+    private String motifValidation;
+    @Column(name = "cycle_validation", nullable = false)
+    private int cycleValidation = 1;
+
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
         name = "etudiant_competence",
@@ -52,6 +63,26 @@ public class Etudiant {
     public Etudiant(Compte compte, String numeroEtudiant) {
         this.compte = compte;
         this.numeroEtudiant = numeroEtudiant;
+    }
+
+    Etudiant(Compte compte, String numeroEtudiant, Validation statutValidation) {
+        this(compte, numeroEtudiant);
+        this.statutValidation = statutValidation;
+    }
+
+    public Validation getStatutValidation() { return statutValidation; }
+    public String getMotifValidation() { return motifValidation; }
+    int getCycleValidation() { return cycleValidation; }
+
+    void recordValidation(String refusal) {
+        statutValidation = refusal == null ? Validation.VALIDE : Validation.REFUSE;
+        motifValidation = refusal;
+    }
+
+    void resubmitValidation() {
+        statutValidation = Validation.EN_ATTENTE;
+        motifValidation = null;
+        cycleValidation++;
     }
 
     public Long getId() { return id; }

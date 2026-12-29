@@ -18,9 +18,18 @@ import org.springframework.web.multipart.MultipartFile;
 @RequestMapping("/api/v1/profile")
 public class ProfileController {
     private final ProfileService profiles;
+    private final AccountService accounts;
 
-    public ProfileController(ProfileService profiles) {
+    public ProfileController(ProfileService profiles, AccountService accounts) {
         this.profiles = profiles;
+        this.accounts = accounts;
+    }
+
+    @PostMapping("/me/validation/resubmit")
+    @PreAuthorize("hasRole('ETUDIANT')")
+    public AccountDtos.MeResponseDto resubmit(@AuthenticationPrincipal CustomUserDetails user) {
+        accounts.resubmitStudent(user.getCompteId());
+        return profiles.getMyProfile(user.getCompteId());
     }
 
     @PutMapping("/me")

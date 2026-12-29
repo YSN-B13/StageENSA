@@ -98,7 +98,7 @@ public class AccountService {
                 trimOrNull(req.telephone()),
                 now));
 
-        Etudiant etudiant = etudiantRepository.save(new Etudiant(compte, numero));
+        Etudiant etudiant = etudiantRepository.save(new Etudiant(compte, numero, Etudiant.Validation.EN_ATTENTE));
         inscriptionRepository.save(new InscriptionUniversitaire(
                 etudiant, filiere, annee, req.anneeEtude(), req.anneeEtude() == 5, now));
 
@@ -273,8 +273,62 @@ public class AccountService {
                             c.getId(), e.getId(), c.getEmail(), c.getNom(), c.getPrenom(),
                             e.getNumeroEtudiant(), i.getFiliere().getCode(), i.getFiliere().getLibelle(),
                             i.getAnneeEtude(), i.isEstDerniereAnnee(), i.getAnneeUniversitaire().getLibelle(),
-                            c.isActif(), e.getCvPath() != null);
+                            c.isActif(), e.getCvPath() != null, e.getStatutValidation(), e.getMotifValidation());
                 });
+    }
+
+    @Transactional
+    public void decideStudent(Long accountId, Long actorId, String refusal) {
+        var actor = coordinateurRepository.findByCompteId(actorId)
+                .filter(entry -> entry.getCompte().isActif())
+                .orElseThrow(() -> new ForbiddenException("ACCOUNT_SCOPE", "Coordinateur actif requis."));
+        var account = getCompteOrThrow(accountId);
+        var student = validationStudent(accountId);
+        var enrollment = currentValidationEnrollment(student);
+        if (!account.isActif() || !actor.getFiliere().getId().equals(enrollment.getFiliere().getId())) {
+            throw new ForbiddenException("ACCOUNT_SCOPE", "Ce dossier est hors de votre périmètre.");
+        }
+        if (student.getStatutValidation() != Etudiant.Validation.EN_ATTENTE) {
+            throw new ConflictException("STUDENT_ALREADY_DECIDED", "Ce dossier a déjà fait l’objet d’une décision.");
+        }
+        if (refusal != null && (refusal.isBlank() || refusal.length() > 500)) {
+            throw new BadRequestException("REJECTION_REQUIRED", "Saisissez un motif de refus.");
+        }
+        student.recordValidation(refusal);
+        String event = refusal == null ? "ETUDIANT_VALIDE" : "ETUDIANT_REFUSE";
+        auditService.record("INSCRIPTION_ETUDIANT", enrollment.getId(), event, refusal, actorId);
+        notificationService.notifyUser(accountId, account.getEmail(), event, "Validation de votre dossier étudiant",
+                refusal == null ? "Votre dossier a été validé." : "Votre dossier a été refusé. Motif : " + refusal,
+                event + "_" + student.getId() + "_" + student.getCycleValidation());
+    }
+
+    @Transactional
+    public void resubmitStudent(Long accountId) {
+        if (!getCompteOrThrow(accountId).isActif()) {
+            throw new ForbiddenException("ACCOUNT_SCOPE", "Compte actif requis.");
+        }
+        var student = validationStudent(accountId);
+        var enrollment = currentValidationEnrollment(student);
+        if (student.getStatutValidation() != Etudiant.Validation.REFUSE) {
+            throw new ConflictException("STUDENT_RESUBMISSION", "Seul un dossier refusé peut être soumis à nouveau.");
+        }
+        student.resubmitValidation();
+        auditService.record("INSCRIPTION_ETUDIANT", enrollment.getId(), "ETUDIANT_RESOUMIS", null, accountId);
+    }
+
+    private Etudiant validationStudent(Long accountId) {
+        return etudiantRepository.findOneByCompteId(accountId)
+                .orElseThrow(() -> new ResourceNotFoundException("STUDENT_NOT_FOUND", "Dossier étudiant introuvable."));
+    }
+
+    private InscriptionUniversitaire currentValidationEnrollment(Etudiant student) {
+        var enrollment = inscriptionRepository.findTopByEtudiantIdOrderByAnneeUniversitaireDateDebutDesc(student.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("ENROLLMENT_NOT_FOUND", "Inscription introuvable."));
+        if (!enrollment.getAnneeUniversitaire().isActive()) {
+            throw new ConflictException("ACADEMIC_YEAR_INACTIVE", "L’année universitaire n’est plus active.");
+        }
+        referentialService.assertYearMutable(enrollment.getAnneeUniversitaire());
+        return enrollment;
     }
 
     private Compte getCompteOrThrow(Long compteId) {

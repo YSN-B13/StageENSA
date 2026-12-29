@@ -313,6 +313,7 @@ class SeedDemo {
         int level = index < 2 ? 5 : index >= 11 ? 3 : 4;
         var account = accounts.registerStudent(new AccountDtos.StudentRegisterRequest(email, PASSWORD, name[1], name[0],
                 null, number, track(trackName), year(historical), level));
+        accounts.decideStudent(account.id(), coordinators.get(track).id(), null);
         profiles.updateMyProfile(account.id(), new AccountDtos.UpdateProfileRequest(name[1], name[0], null,
                 "https://portfolio.example.test/" + email.substring(0, email.indexOf('@')), skills(track),
                 null, null, null, null, null));

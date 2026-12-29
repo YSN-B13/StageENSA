@@ -89,7 +89,7 @@ public class ProfileService {
                         etu.getLiensPro(),
                         etu.getCvPath() != null,
                         etu.getCvOriginalName(),
-                        comps);
+                        comps, etu.getStatutValidation(), etu.getMotifValidation());
             }
             case ENTREPRISE -> {
                 Entreprise ent = entrepriseRepository.findByCompteId(compteId)

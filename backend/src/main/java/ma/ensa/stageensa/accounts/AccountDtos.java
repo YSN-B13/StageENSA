@@ -156,7 +156,9 @@ public final class AccountDtos {
             boolean estDerniereAnnee,
             String anneeUniversitaire,
             boolean actif,
-            boolean hasCv
+            boolean hasCv,
+            Etudiant.Validation statutDossier,
+            String motifDossier
     ) {}
 
     public record CompanyDto(
@@ -210,7 +212,9 @@ public final class AccountDtos {
             String liensPro,
             boolean hasCv,
             String cvOriginalName,
-            List<CompetenceItem> competences
+            List<CompetenceItem> competences,
+            Etudiant.Validation statutDossier,
+            String motifDossier
     ) {}
 
     public record CompetenceItem(Long id, String libelle) {}

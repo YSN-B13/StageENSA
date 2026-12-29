@@ -65,6 +65,9 @@ public class ApplicationService {
             MultipartFile cv, MultipartFile letter) {
         requireRole(user, Role.ETUDIANT);
         var student = lockStudent(user.getCompteId());
+        if (student.getStatutValidation() != Etudiant.Validation.VALIDE) {
+            throw new ForbiddenException("STUDENT_VALIDATION_REQUIRED", "Votre dossier étudiant doit être validé.");
+        }
         var offer = lockOffer(data.offreId());
         referentials.assertYearMutable(offer.getAnneeUniversitaire());
         var enrollment = enrollments.findByEtudiantCompteIdAndAnneeUniversitaireId(user.getCompteId(),
