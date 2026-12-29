@@ -168,7 +168,7 @@ class AccountsIntegrationTest {
         var coordinator = coordinator();
         var outside = coordinator(otherFiliere);
         var path = API + "/accounts/students/" + student.path("id").asLong();
-        assertEquals(403, mvc.perform(get(API + "/dashboard/student").session(session)).andReturn().getResponse().getStatus());
+        assertEquals(403, mvc.perform(get(API + "/applications").session(session)).andReturn().getResponse().getStatus());
         assertEquals(403, send(post(path + "/approve"), outside, null).getResponse().getStatus());
         assertEquals(204, send(post(path + "/reject"), coordinator,
                 Map.of("motif", "Compléter le dossier")).getResponse().getStatus());
@@ -177,7 +177,7 @@ class AccountsIntegrationTest {
         assertEquals(200, resubmission.getResponse().getStatus());
         assertEquals("EN_ATTENTE", json(resubmission).path("etudiant").path("statutDossier").asText());
         assertEquals(204, send(post(path + "/approve"), coordinator, null).getResponse().getStatus());
-        assertEquals(200, mvc.perform(get(API + "/dashboard/student").session(session)).andReturn().getResponse().getStatus());
+        assertEquals(200, mvc.perform(get(API + "/applications").session(session)).andReturn().getResponse().getStatus());
     }
 
     @Test

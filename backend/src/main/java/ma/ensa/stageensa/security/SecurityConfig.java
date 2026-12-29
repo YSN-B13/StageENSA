@@ -118,7 +118,7 @@ public class SecurityConfig {
                     var authentication = SecurityContextHolder.getContext().getAuthentication();
                     if (authentication != null && authentication.getPrincipal() instanceof CustomUserDetails user) {
                         String validation = jdbc.query("""
-                                select coalesce(e.statut_validation,'-') from compte c
+                                select case when e.statut_validation='VALIDE' then 'VALIDE' else '-' end from compte c
                                 left join etudiant e on e.compte_id=c.id
                                 where c.id=? and c.actif=true and c.session_revision=?
                                 """, rs -> rs.next() ? rs.getString(1) : null, user.getCompteId(), user.getSessionRevision());
