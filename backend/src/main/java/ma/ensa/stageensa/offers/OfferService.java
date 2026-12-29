@@ -36,11 +36,14 @@ public class OfferService {
     private final NotificationService notifications;
     private final ClockProvider clock;
     private final ParametreService parameters;
+    private final RecruitmentAuthorizations authorizations;
+    private final PublicationDecisions publications;
 
     public OfferService(OfferRepository offers, ApplicationRepository applications, EntrepriseRepository companies,
             CoordinateurRepository coordinators, InscriptionUniversitaireRepository enrollments, FiliereRepository tracks,
             CompetenceRepository skills, ReferentialService referentials, AuditService audit,
-            NotificationService notifications, ClockProvider clock, ParametreService parameters) {
+            NotificationService notifications, ClockProvider clock, ParametreService parameters,
+            RecruitmentAuthorizations authorizations, PublicationDecisions publications) {
         this.offers = offers;
         this.applications = applications;
         this.companies = companies;
@@ -53,6 +56,8 @@ public class OfferService {
         this.notifications = notifications;
         this.clock = clock;
         this.parameters = parameters;
+        this.authorizations = authorizations;
+        this.publications = publications;
     }
 
     @Transactional(readOnly = true)
@@ -61,7 +66,8 @@ public class OfferService {
         requireReader(role);
         Long owner = role == Role.ENTREPRISE ? user.getCompteId() : null;
         Long track = role == Role.COORDINATEUR ? coordinatorTrack(user) : null;
-        return offers.search(role == Role.ETUDIANT, today(), owner, track, filter.statut(),
+        Long student = role == Role.ETUDIANT ? user.getCompteId() : null;
+        return offers.search(role == Role.ETUDIANT, today(), owner, track, student, filter.statut(),
                 filter.typeOffre(), filter.entrepriseId(), filter.competenceId(), clean(filter.ville()),
                 clean(filter.q()), PageRequest.of(pageable.getPageNumber(), Math.min(50, pageable.getPageSize())))
                 .map(offer -> view(offer, user));
@@ -70,7 +76,9 @@ public class OfferService {
     @Transactional(readOnly = true)
     public List<OfferDtos.Choice> catalogCompanies(CustomUserDetails user) {
         requireReader(user.getRole());
-        return offers.catalogCompanies(today());
+        return offers.catalogCompanies(today(), user.getRole() == Role.ETUDIANT ? user.getCompteId() : null,
+                user.getRole() == Role.COORDINATEUR ? coordinatorTrack(user) : null,
+                user.getRole() == Role.ENTREPRISE ? user.getCompteId() : null);
     }
 
     @Transactional(readOnly = true)
@@ -79,7 +87,10 @@ public class OfferService {
         Offer offer = offers.findById(id).orElseThrow(OfferService::notFound);
         switch (user.getRole()) {
             case ETUDIANT -> {
-                if (!offer.openToApplicants(today())) throw notFound();
+                var enrollment = enrollments.findByEtudiantCompteIdAndAnneeUniversitaireId(user.getCompteId(),
+                        offer.getAnneeUniversitaire().getId());
+                if (!offer.openToApplicants(today()) || enrollment.isEmpty()
+                        || !publications.approved(offer, enrollment.orElseThrow().getFiliere().getId())) throw notFound();
             }
             case ENTREPRISE -> requireOwner(offer, user);
             case COORDINATEUR -> requireCoordinatorScope(offer, user);
@@ -110,8 +121,11 @@ public class OfferService {
     public OfferDtos.View submit(Long id, CustomUserDetails user) {
         Offer offer = lockOwned(id, user);
         assertValidated(offer.getEntreprise());
+        var targets = offer.getFilieres().stream().map(Filiere::getId).collect(java.util.stream.Collectors.toSet());
+        authorizations.requireAuthorized(offer.getEntreprise().getId(), targets);
         validateDuration(offer, offer.getTypeOffre(), offer.getDureeMois());
         offer.submit(today(), clock.now());
+        publications.open(offer);
         return view(offer, user);
     }
 
@@ -125,16 +139,28 @@ public class OfferService {
         Offer offer = offers.findOneById(id).orElseThrow(OfferService::notFound);
         requireCoordinatorScope(offer, user);
         referentials.assertYearMutable(offer.getAnneeUniversitaire());
-        if (reason == null) assertValidated(offer.getEntreprise());
-        offer.decide(reason, today(), clock.now());
+        if (offer.getStatut() != OfferStatus.PUBLIEE) offer.require(OfferStatus.EN_ATTENTE);
+        var track = coordinatorTrack(user);
+        if (reason == null) {
+            assertValidated(offer.getEntreprise());
+            authorizations.requireAuthorized(offer.getEntreprise().getId(), java.util.Set.of(track));
+            if (offer.getDateLimite().isBefore(today())) throw new ConflictException("OFFER_EXPIRED", "Échéance dépassée.");
+        }
+        var now = clock.now();
+        long decision = publications.decide(offer, track, user.getCompteId(), now, reason);
+        var outcomes = publications.list(offer, null);
+        boolean approved = outcomes.stream().anyMatch(d -> d.statut() == Entreprise.StatutValidation.VALIDEE);
+        boolean pending = outcomes.stream().anyMatch(d -> d.statut() == Entreprise.StatutValidation.EN_ATTENTE);
+        offer.reflectPublications(approved, pending, reason, now);
         String event = reason == null ? "OFFRE_VALIDEE" : "OFFRE_REFUSEE";
-        audit.record("OFFRE", id, event, reason, user.getCompteId());
+        audit.record("PUBLICATION_FILIERE", decision, event, reason, user.getCompteId());
         var owner = offer.getEntreprise().getCompte();
+        var trackName = referentials.getFiliereOrThrow(track).getLibelle();
         notifications.notifyUser(owner.getId(), owner.getEmail(), event,
                 reason == null ? "Offre publiée" : "Offre refusée",
-                reason == null ? "Votre offre « " + offer.getTitre() + " » a été publiée."
-                        : "Votre offre « " + offer.getTitre() + " » a été refusée. Motif : " + reason,
-                event + "_" + id + "_" + offer.getRevisionSoumission());
+                reason == null ? "Votre offre « " + offer.getTitre() + " » a été publiée dans " + trackName + "."
+                        : "Votre offre « " + offer.getTitre() + " » a été refusée dans " + trackName + ". Motif : " + reason,
+                event + "_FILIERE_" + decision);
         return view(offer, user);
     }
 
@@ -186,6 +212,7 @@ public class OfferService {
                 data.dateLimite(), today());
         validateDuration(offer, data.typeOffre(), data.dureeMois());
         var selectedTracks = tracks.findAllById(data.filiereIds());
+        authorizations.requireAuthorized(offer.getEntreprise().getId(), data.filiereIds());
         var skillIds = data.competenceIds() == null ? List.<Long>of() : data.competenceIds();
         if (skillIds.stream().anyMatch(java.util.Objects::isNull)) {
             throw new BadRequestException("OFFER_REFERENTIAL", "Une compétence est inconnue.");
@@ -209,22 +236,25 @@ public class OfferService {
 
     private OfferDtos.View view(Offer o, CustomUserDetails user) {
         boolean company = user.getRole() == Role.ENTREPRISE;
-        Boolean eligible = user.getRole() == Role.ETUDIANT ? enrollments
-                .findByEtudiantCompteIdAndAnneeUniversitaireId(user.getCompteId(), o.getAnneeUniversitaire().getId())
-                .filter(i -> o.targets(i.getFiliere().getId()))
-                .filter(i -> o.getTypeOffre() != InternshipType.PFE || i.isEstDerniereAnnee())
-                .isPresent() : null;
+        boolean student = user.getRole() == Role.ETUDIANT;
+        var enrollment = student ? enrollments.findByEtudiantCompteIdAndAnneeUniversitaireId(user.getCompteId(),
+                o.getAnneeUniversitaire().getId()).orElse(null) : null;
+        Long track = student ? (enrollment == null ? null : enrollment.getFiliere().getId())
+                : company ? null : coordinatorTrack(user);
+        Boolean eligible = student ? enrollment != null && (o.getTypeOffre() != InternshipType.PFE || enrollment.isEstDerniereAnnee()) : null;
         return new OfferDtos.View(o.getId(), o.getEntreprise().getId(), o.getEntreprise().getRaisonSociale(),
                 o.getAnneeUniversitaire().getId(), o.getAnneeUniversitaire().getLibelle(), o.getTitre(),
                 o.getDescription(), o.getDescriptionComplementaire(), o.getTypeOffre(), o.getDureeMois(),
                 o.getDateDebut(), o.getDateFin(), o.getDateLimite(), o.getLieu(), o.getVille(), o.getNbPlaces(),
                 company ? applications.reserved(o.getId(), clock.now()) : null,
                 company ? applications.confirmed(o.getId()) : null,
-                o.getFilieres().stream().map(f -> new OfferDtos.Choice(f.getId(), f.getLibelle()))
+                o.getFilieres().stream().filter(f -> company || f.getId().equals(track))
+                        .map(f -> new OfferDtos.Choice(f.getId(), f.getLibelle()))
                         .sorted(Comparator.comparing(OfferDtos.Choice::libelle)).toList(),
                 o.getCompetences().stream().map(c -> new OfferDtos.Choice(c.getId(), c.getLibelle()))
                         .sorted(Comparator.comparing(OfferDtos.Choice::libelle)).toList(),
-                o.getStatut(), o.getMotifRefus(), eligible, o.getAnneeUniversitaire().isCloturee());
+                o.getStatut(), company ? o.getMotifRefus() : null, eligible, o.getAnneeUniversitaire().isCloturee(),
+                student ? List.of() : publications.list(o, track));
     }
 
     private Offer lockOwned(Long id, CustomUserDetails user) {

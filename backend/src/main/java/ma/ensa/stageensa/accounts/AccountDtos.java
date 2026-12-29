@@ -66,7 +66,9 @@ public final class AccountDtos {
             String ville,
             @NotBlank(message = "Le nom du responsable est obligatoire.")
             @Size(max = 120)
-            String responsableNom
+            String responsableNom,
+            @jakarta.validation.constraints.NotEmpty @Size(max = 40)
+            java.util.Set<@jakarta.validation.constraints.Positive Long> filiereIds
     ) {}
 
     public record CreateTeacherRequest(

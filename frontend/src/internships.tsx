@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, apiUrl } from './api'
-import type { AcademicYear, Choice, Page, Profile } from './api'
+import type { AcademicYear, Choice, Page, Profile, RecruitmentTrack, Status } from './api'
 import { Feedback, Field, Paged, TableScroll, useAction, useData } from './ui'
 
 const types = { STAGE_INITIATION: 'Stage d’initiation', STAGE_ETE: 'Stage d’été', PFE: 'PFE' }
@@ -19,6 +19,7 @@ type Offer = {
   lieu: string; ville: string; placesReservees: number | null; confirmations: number | null;
   filieres: Choice[]; competences: Choice[]; statut: keyof typeof offerStates; motifRefus: string | null;
   eligible: boolean | null; anneeArchivee: boolean;
+  publications: { filiereId: number; libelle: string; statut: Status; origine: string; motif: string | null }[];
 }
 export type Application = {
   id: number; offreId: number; offre: string; entreprise: string; etudiant: string; filiere: string;
@@ -71,7 +72,7 @@ function query(form: HTMLFormElement) {
 function OfferForm({ offer, onSaved }: { offer?: Offer; onSaved: (offer: Offer) => void }) {
   const action = useAction()
   const published = offer?.statut === 'PUBLIEE'
-  const tracks = useData<Choice[]>(published ? null : '/referentials/filieres')
+  const tracks = useData<RecruitmentTrack[]>(published ? null : '/profile/me/recruitment')
   const skills = useData<Choice[]>(published ? null : '/referentials/competences')
   const years = useData<AcademicYear[]>(published ? null : '/referentials/academic-years')
 
@@ -111,7 +112,8 @@ function OfferForm({ offer, onSaved }: { offer?: Offer; onSaved: (offer: Offer) 
         </div>
         <label>Filières ciblées<select name="filiereIds" multiple size={4} required
           defaultValue={offer?.filieres.map(f => String(f.id)) ?? []}>
-          {tracks?.data?.map(f => <option key={f.id} value={f.id}>{f.libelle}</option>)}
+          {tracks?.data?.filter(f => f.statut === 'VALIDEE').map(f =>
+            <option key={f.filiereId} value={f.filiereId}>{f.libelle}</option>)}
         </select></label>
         <label>Compétences recherchées<select name="competenceIds" multiple size={4}
           defaultValue={offer?.competences.map(c => String(c.id)) ?? []}>
@@ -163,6 +165,9 @@ function OfferDetails({ profile, id }: { profile: Profile; id: string }) {
         {offer.competences.length > 0 && <div><dt>Compétences</dt><dd>{offer.competences.map(c => c.libelle).join(', ')}</dd></div>}
       </dl>
       {offer.motifRefus && <p className="alert">{offer.motifRefus}</p>}
+      {offer.publications.length > 0 && <ul>{offer.publications.map(decision =>
+        <li key={decision.filiereId}>{decision.libelle} · {decision.statut === 'VALIDEE' ? 'Publiée' : offerStates[decision.statut]}
+          {decision.origine === 'HERITEE' && ' · Décision héritée'}{decision.motif && ` · ${decision.motif}`}</li>)}</ul>}
       {offer.anneeArchivee && <p>Année archivée · lecture seule</p>}
       {action.feedback}
       <div className="actions">
@@ -171,7 +176,8 @@ function OfferDetails({ profile, id }: { profile: Profile; id: string }) {
         {company && ['BROUILLON', 'PUBLIEE'].includes(offer.statut) && <button className="secondary" onClick={() => setEdit(!edit)}>Modifier</button>}
         {company && offer.statut === 'PUBLIEE' && <button className="secondary" disabled={action.busy} onClick={() => act('close')}>Clôturer</button>}
         {company && <button className="secondary" onClick={() => setRemove(!remove)}>Supprimer</button>}
-        {coordinator && offer.statut === 'EN_ATTENTE' && <>
+        {coordinator && ['EN_ATTENTE', 'PUBLIEE'].includes(offer.statut) &&
+          offer.publications.some(decision => decision.statut === 'EN_ATTENTE') && <>
           <button disabled={action.busy} onClick={() => act('approve')}>Publier l’offre</button>
           <button className="secondary" onClick={() => setReject(!reject)}>Refuser l’offre</button>
         </>}

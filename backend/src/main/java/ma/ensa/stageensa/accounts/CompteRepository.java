@@ -19,12 +19,14 @@ public interface CompteRepository extends JpaRepository<Compte, Long> {
         select c from Compte c
         where (:role is null or c.role = :role)
           and (:active is null or c.actif = :active)
-          and (c.role in (ma.ensa.stageensa.accounts.Role.ENTREPRISE, ma.ensa.stageensa.accounts.Role.ENSEIGNANT)
+          and (c.role = ma.ensa.stageensa.accounts.Role.ENSEIGNANT
+               or exists (select a.id from Entreprise e, CompanyTrackAuthorization a
+                          where e.compte=c and a.entrepriseId=e.id and a.filiereId=:filiereId)
                or exists (select 1 from InscriptionUniversitaire i
                           where i.etudiant.compte = c and i.filiere.id = :filiereId
                             and i.anneeUniversitaire.active = true and i.anneeUniversitaire.cloturee = false))
-          and (:companyStatus is null or exists (select 1 from Entreprise e
-              where e.compte = c and e.statutValidation = :companyStatus))
+          and (:companyStatus is null or exists (select 1 from Entreprise e, CompanyTrackAuthorization a
+              where e.compte=c and a.entrepriseId=e.id and a.filiereId=:filiereId and a.statut=:companyStatus))
         order by c.id desc
         """)
     Page<Compte> findManaged(Long filiereId, Role role, Boolean active,

@@ -8,7 +8,7 @@
 | Q2 | Environnement PRD §7.1 | **RESOLVED** |
 | Q3 | RG18, RG22, RG23, F3.6 | **RESOLVED — Phase 3** |
 | Q4 | RG20, RG22 | **RESOLVED — Phase 3** |
-| Q5 | RG6, RG7 | **RESOLVED — Phase 3** |
+| Q5 | RG6, RG7, EXT-03 | **RÉVISÉ — Phase 8.2** |
 | Q6 | RG26, RG29 | **RESOLVED — Phase 4** |
 | Q7 | RG26, RG27, RG31 | **RESOLVED — Phase 4** |
 | Q8 | RG6, RG25, RG35, RG36, RG39 | **RESOLVED — Phase 4** |
@@ -47,7 +47,9 @@ MySQL Community Server 26.10.0 et Connector/J 26.10.0 sont les versions validée
 ### Q5 — Offre multi-filières et périmètre du coordinateur (`RG6`, `RG7`)
 - **Ambiguïté :** Une offre peut cibler plusieurs filières (`RG7`), mais un coordinateur est limité à sa filière (`RG6`).
 - **Interprétations :** (A) Validation globale unique par le premier coordinateur d'une des filières concernées ; (B) Validation indépendante par chaque coordinateur de filière (visibilité par filière).
-- **Règle de Phase 3.** La validation est globale par un coordinateur d’une filière ciblée. Chaque coordinateur ne voit que les candidatures de sa filière, telle qu’enregistrée dans l’inscription liée.
+- **Règle historique de Phase 3.** La validation était globale par un coordinateur d’une filière ciblée.
+- **Décision approuvée en Phase 8.2.** Une autorisation de recrutement est propre à l’entreprise et à la filière. Chaque soumission d’offre a une décision distincte par filière ciblée. La première approbation publie l’offre dans cette seule filière. L’offre passe à `REFUSEE` si toutes les décisions sont négatives. La capacité reste commune. Chaque décision confirme, par l’inscription liée, le périmètre des candidatures et conventions.
+- **Données héritées.** Les entreprises précédemment validées conservent les autorisations dont elles bénéficiaient selon Q5 historique. Les offres publiées ou clôturées conservent les décisions positives pour les filières déjà ciblées. La migration les marque `HERITEE` sans auteur ni date inventés.
 
 ### Q6 — Transitions de refus, annulation et avenants sur `Convention` (`RG26`, `RG29`)
 - **Ambiguïté :** `RG26` mentionne `REFUSEE` et `ANNULEE` sans préciser si `REFUSEE` peut revenir à `BROUILLON` (comme `Offre`) ni quel acteur peut déclencher `ANNULEE`.

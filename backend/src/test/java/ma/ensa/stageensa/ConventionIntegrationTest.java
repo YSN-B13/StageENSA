@@ -91,6 +91,8 @@ class ConventionIntegrationTest {
         var business = new Entreprise(owner, "Entreprise fictive", "Études", "Khouribga", "Contact");
         business.setStatutValidation(Entreprise.StatutValidation.VALIDEE);
         companies.save(business);
+        jdbc.update("insert into entreprise_filiere(entreprise_id,filiere_id,statut,origine) values (?,?,'VALIDEE','HERITEE')",
+                business.getId(), track.getId());
         company = new CustomUserDetails(owner);
         var professor = account(Role.ENSEIGNANT);
         teacherId = teachers.save(new Enseignant(professor, "Architecture", "Informatique")).getId();

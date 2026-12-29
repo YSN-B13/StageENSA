@@ -2,6 +2,9 @@ export type Role = 'ETUDIANT' | 'ENTREPRISE' | 'ENSEIGNANT' | 'COORDINATEUR'
 export type Status = 'EN_ATTENTE' | 'VALIDEE' | 'REFUSEE'
 export type StudentStatus = 'EN_ATTENTE' | 'VALIDE' | 'REFUSE'
 export type Choice = { id: number; libelle: string }
+export type RecruitmentTrack = {
+  filiereId: number; code: string; libelle: string; statut: Status; origine: 'HERITEE' | 'DEMANDEE'; motif: string | null
+}
 export type AcademicYear = Choice & { active: boolean; cloturee: boolean }
 export type Page<T> = { content: T[]; page: { totalPages: number; number: number; totalElements: number } }
 export type Profile = {

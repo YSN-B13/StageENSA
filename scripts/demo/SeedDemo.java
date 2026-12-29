@@ -213,13 +213,14 @@ class SeedDemo {
             var fields = DemoData.COMPANIES.get(i).split("[|]");
             String email = email("entreprise", i);
             var account = accounts.registerCompany(new AccountDtos.CompanyRegisterRequest(email, PASSWORD, fields[4],
-                    fields[3], null, fields[0], fields[1], fields[2], fields[3] + " " + fields[4]));
+                    fields[3], null, fields[0], fields[1], fields[2], fields[3] + " " + fields[4],
+                    Set.of(track("IID"), track("GI"))));
             var actor = actor(account.entrepriseId(), fields[3], fields[4], email);
             if (i < 13) {
-                accounts.approveCompany(actor.id(), coordinators.get(i % 2).user().getCompteId());
+                for (var coordinator : coordinators) accounts.approveCompany(actor.id(), coordinator.user().getCompteId());
             } else if (i == 13) {
-                accounts.rejectCompany(actor.id(), "Le justificatif d'immatriculation doit être renouvelé.",
-                        coordinators.getFirst().user().getCompteId());
+                for (var coordinator : coordinators) accounts.rejectCompany(actor.id(),
+                        "Le justificatif d'immatriculation doit être renouvelé.", coordinator.user().getCompteId());
             }
             long tutor = conventions.createTutor(actor.user(), new ConventionDtos.TutorInput(fields[7], fields[6],
                     email("tuteur", i), fields[8])).id();
@@ -294,8 +295,14 @@ class SeedDemo {
                     type, months, start, end, deadline, "Site de " + company.city(), company.city(), 3 + i % 3,
                     year(historical), tracks, skillIds));
             if (historical || i != 12) offers.submit(view.id(), company.actor().user());
-            if (historical || i != 12 && i != 13) offers.decide(view.id(), coordinators.get(track).user(),
-                    i == 14 ? "Les conditions de présence sur site doivent être précisées." : null);
+            if (historical || i != 12 && i != 13) {
+                for (int target = 0; target < coordinators.size(); target++) {
+                    if (tracks.contains(track(target == 0 ? "IID" : "GI"))) {
+                        offers.decide(view.id(), coordinators.get(target).user(),
+                                i == 14 ? "Les conditions de présence sur site doivent être précisées." : null);
+                    }
+                }
+            }
             if (!historical && i == 15) offers.close(view.id(), company.actor().user());
             var opening = new Opening(view.id(), company, title, spec[1], type, start, end);
             cohort.add(opening);

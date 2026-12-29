@@ -17,6 +17,8 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequestMapping("/api/v1/profile")
 public class ProfileController {
+    public record RecruitmentRequest(@jakarta.validation.constraints.NotNull
+            @jakarta.validation.constraints.Positive Long filiereId) {}
     private final ProfileService profiles;
     private final AccountService accounts;
 
@@ -30,6 +32,19 @@ public class ProfileController {
     public AccountDtos.MeResponseDto resubmit(@AuthenticationPrincipal CustomUserDetails user) {
         accounts.resubmitStudent(user.getCompteId());
         return profiles.getMyProfile(user.getCompteId());
+    }
+
+    @GetMapping("/me/recruitment")
+    @PreAuthorize("hasRole('ENTREPRISE')")
+    public java.util.List<RecruitmentAuthorizations.Track> recruitment(@AuthenticationPrincipal CustomUserDetails user) {
+        return accounts.companyRecruitment(user.getCompteId());
+    }
+
+    @PostMapping("/me/recruitment")
+    @PreAuthorize("hasRole('ENTREPRISE')")
+    public java.util.List<RecruitmentAuthorizations.Track> requestRecruitment(@AuthenticationPrincipal CustomUserDetails user,
+            @Valid @RequestBody RecruitmentRequest request) {
+        return accounts.requestRecruitment(user.getCompteId(), request.filiereId());
     }
 
     @PutMapping("/me")

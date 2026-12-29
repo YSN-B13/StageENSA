@@ -39,6 +39,7 @@ public class AccountService {
     private final AuditService auditService;
     private final NotificationService notificationService;
     private final SessionRegistry sessionRegistry;
+    private final RecruitmentAuthorizations recruitment;
 
     public AccountService(
             CompteRepository compteRepository,
@@ -52,7 +53,7 @@ public class AccountService {
             ClockProvider clockProvider,
             AuditService auditService,
             NotificationService notificationService,
-            SessionRegistry sessionRegistry) {
+            SessionRegistry sessionRegistry, RecruitmentAuthorizations recruitment) {
         this.compteRepository = compteRepository;
         this.etudiantRepository = etudiantRepository;
         this.inscriptionRepository = inscriptionRepository;
@@ -65,6 +66,7 @@ public class AccountService {
         this.auditService = auditService;
         this.notificationService = notificationService;
         this.sessionRegistry = sessionRegistry;
+        this.recruitment = recruitment;
     }
 
     @Transactional
@@ -127,6 +129,10 @@ public class AccountService {
                 req.secteur().trim(),
                 req.ville().trim(),
                 req.responsableNom().trim()));
+        if (req.filiereIds() == null || req.filiereIds().isEmpty()) {
+            throw new BadRequestException("COMPANY_TRACKS_REQUIRED", "Choisissez au moins une filière.");
+        }
+        for (long track : new java.util.TreeSet<>(req.filiereIds())) requestTrack(entreprise, track);
 
         return toCompanyDto(entreprise);
     }
@@ -157,43 +163,81 @@ public class AccountService {
 
     @Transactional
     public AccountDtos.CompanyDto approveCompany(Long entrepriseId, Long coordinatorCompteId) {
-        Entreprise entreprise = getPendingCompany(entrepriseId);
-        entreprise.setStatutValidation(Entreprise.StatutValidation.VALIDEE);
-        entreprise.setMotifRefus(null);
-        Entreprise saved = entrepriseRepository.save(entreprise);
-
-        auditService.record("ENTREPRISE", saved.getId(), "VALIDATION_ENTREPRISE",
-                "Entreprise validée", coordinatorCompteId);
-        notificationService.notifyUser(
-                saved.getCompte().getId(),
-                saved.getCompte().getEmail(),
-                "ENTREPRISE_VALIDEE",
-                "Compte entreprise validé",
-                "Votre entreprise « " + saved.getRaisonSociale() + " » a été validée par le coordinateur.",
-                "COMPANY_APPROVED_" + saved.getId());
-        return toCompanyDto(saved);
+        return decideRecruitment(entrepriseId, coordinatorCompteId, null);
     }
 
     @Transactional
     public AccountDtos.CompanyDto rejectCompany(Long entrepriseId, String motif, Long coordinatorCompteId) {
-        Entreprise entreprise = getPendingCompany(entrepriseId);
         String cleanMotif = motif == null ? "" : motif.trim();
         if (cleanMotif.isEmpty()) {
             throw new BadRequestException("MOTIF_REQUIRED", "Le motif de refus est obligatoire.");
         }
-        entreprise.setStatutValidation(Entreprise.StatutValidation.REFUSEE);
-        entreprise.setMotifRefus(cleanMotif);
-        Entreprise saved = entrepriseRepository.save(entreprise);
+        return decideRecruitment(entrepriseId, coordinatorCompteId, cleanMotif);
+    }
 
-        auditService.record("ENTREPRISE", saved.getId(), "REFUS_ENTREPRISE", cleanMotif, coordinatorCompteId);
-        notificationService.notifyUser(
-                saved.getCompte().getId(),
-                saved.getCompte().getEmail(),
-                "ENTREPRISE_REFUSEE",
-                "Compte entreprise refusé",
-                "Votre demande pour « " + saved.getRaisonSociale() + " » a été refusée. Motif : " + cleanMotif,
-                "COMPANY_REJECTED_" + saved.getId());
-        return toCompanyDto(saved);
+    private AccountDtos.CompanyDto decideRecruitment(Long companyId, Long actorId, String refusal) {
+        var actor = coordinateurRepository.findByCompteId(actorId).filter(c -> c.getCompte().isActif())
+                .orElseThrow(() -> new ForbiddenException("COMPANY_TRACK_SCOPE", "Coordinateur actif requis."));
+        var track = actor.getFiliere();
+        var company = companyForUpdate(companyId);
+        long id = recruitment.decide(companyId, track.getId(), actorId, clockProvider.now(), refusal);
+        var decisions = recruitment.forCompany(companyId);
+        var aggregate = aggregate(decisions);
+        company.setStatutValidation(aggregate);
+        company.setMotifRefus(aggregate == Entreprise.StatutValidation.REFUSEE ? refusal : null);
+        String event = refusal == null ? "ENTREPRISE_VALIDEE" : "ENTREPRISE_REFUSEE";
+        auditService.record("ENTREPRISE_FILIERE", id, event, refusal, actorId);
+        notificationService.notifyUser(company.getCompte().getId(), company.getCompte().getEmail(), event,
+                "Autorisation de recrutement · " + track.getCode(),
+                refusal == null ? "Votre demande a été validée pour " + track.getLibelle() + "."
+                        : "Votre demande a été refusée pour " + track.getLibelle() + ". Motif : " + refusal,
+                event + "_FILIERE_" + id);
+        return toCompanyDto(company, decisions.stream().filter(item -> item.filiereId().equals(track.getId())).findFirst().orElseThrow());
+    }
+
+    @Transactional
+    public java.util.List<RecruitmentAuthorizations.Track> requestRecruitment(Long accountId, Long track) {
+        var company = companyForUpdate(companyId(accountId));
+        requestTrack(company, track);
+        var decisions = recruitment.forCompany(company.getId());
+        company.setStatutValidation(aggregate(decisions));
+        company.setMotifRefus(null);
+        return decisions;
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<RecruitmentAuthorizations.Track> companyRecruitment(Long accountId) {
+        return recruitment.forCompany(companyId(accountId));
+    }
+
+    private Long companyId(Long accountId) {
+        return entrepriseRepository.findIdByCompteId(accountId)
+                .orElseThrow(() -> new ResourceNotFoundException("COMPANY_NOT_FOUND", "Entreprise introuvable."));
+    }
+
+    private Entreprise companyForUpdate(Long id) {
+        return entrepriseRepository.findOneById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("COMPANY_NOT_FOUND", "Entreprise introuvable."));
+    }
+
+    private void requestTrack(Entreprise company, Long trackId) {
+        var track = referentialService.getFiliereOrThrow(trackId);
+        if (!track.isActif()) throw new BadRequestException("FILIERE_INACTIVE", "La filière sélectionnée est inactive.");
+        long requestId = recruitment.request(company.getId(), trackId);
+        auditService.record("ENTREPRISE_FILIERE", requestId, "ENTREPRISE_DEMANDE", null, company.getCompte().getId());
+        for (var coordinator : coordinateurRepository.findByFiliereIdAndCompteActifTrue(trackId)) {
+            var account = coordinator.getCompte();
+            notificationService.notifyUser(account.getId(), account.getEmail(), "ENTREPRISE_DEMANDE",
+                    "Demande de recrutement · " + track.getCode(),
+                    company.getRaisonSociale() + " souhaite recruter dans votre filière.",
+                    "ENTREPRISE_DEMANDE_" + requestId + "_" + account.getId());
+        }
+    }
+
+    private static Entreprise.StatutValidation aggregate(java.util.List<RecruitmentAuthorizations.Track> items) {
+        if (items.stream().anyMatch(t -> t.statut() == Entreprise.StatutValidation.VALIDEE)) return Entreprise.StatutValidation.VALIDEE;
+        if (items.stream().anyMatch(t -> t.statut() == Entreprise.StatutValidation.EN_ATTENTE)) return Entreprise.StatutValidation.EN_ATTENTE;
+        return Entreprise.StatutValidation.REFUSEE;
     }
 
     @Transactional
@@ -232,11 +276,10 @@ public class AccountService {
     }
 
     @Transactional(readOnly = true)
-    public Page<AccountDtos.CompanyDto> listCompanies(Entreprise.StatutValidation statut, Pageable pageable) {
-        if (statut != null) {
-            return entrepriseRepository.findByStatutValidationOrderByIdDesc(statut, pageable).map(this::toCompanyDto);
-        }
-        return entrepriseRepository.findAllByOrderByIdDesc(pageable).map(this::toCompanyDto);
+    public Page<AccountDtos.CompanyDto> listCompanies(Long actorId, Entreprise.StatutValidation statut, Pageable pageable) {
+        var track = coordinateurRepository.findByCompteId(actorId).orElseThrow().getFiliere().getId();
+        return entrepriseRepository.findInTrack(track, statut, pageable).map(company -> toCompanyDto(company,
+                recruitment.forCompany(company.getId()).stream().filter(item -> item.filiereId().equals(track)).findFirst().orElseThrow()));
     }
 
     @Transactional(readOnly = true)
@@ -336,18 +379,16 @@ public class AccountService {
                 .orElseThrow(() -> new ResourceNotFoundException("ACCOUNT_NOT_FOUND", "Compte introuvable."));
     }
 
-    private Entreprise getPendingCompany(Long id) {
-        var company = entrepriseRepository.findOneById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("COMPANY_NOT_FOUND", "Entreprise introuvable."));
-        if (company.getStatutValidation() != Entreprise.StatutValidation.EN_ATTENTE) {
-            throw new ConflictException("COMPANY_ALREADY_DECIDED", "Cette demande a déjà fait l’objet d’une décision.");
-        }
-        return company;
-    }
-
     private void assertManaged(Compte target, Long actorId) {
         if (target.getRole() == Role.COORDINATEUR) {
             throw new ForbiddenException("ACCOUNT_SCOPE", "Ce compte est hors de votre périmètre.");
+        }
+        if (target.getRole() == Role.ENTREPRISE) {
+            var actor = coordinateurRepository.findByCompteId(actorId).orElseThrow();
+            var links = recruitment.forCompany(companyId(target.getId()));
+            if (links.size() != 1 || !links.getFirst().filiereId().equals(actor.getFiliere().getId())) {
+                throw new ForbiddenException("ACCOUNT_SCOPE", "Le compte entreprise dépasse votre périmètre.");
+            }
         }
         if (target.getRole() == Role.ETUDIANT) {
             var actor = coordinateurRepository.findByCompteId(actorId).orElseThrow();
@@ -373,6 +414,12 @@ public class AccountService {
         return new AccountDtos.CompanyDto(
                 c.getId(), e.getId(), c.getEmail(), e.getRaisonSociale(), e.getSecteur(),
                 e.getVille(), e.getResponsableNom(), e.getStatutValidation(), e.getMotifRefus(), c.isActif());
+    }
+
+    private AccountDtos.CompanyDto toCompanyDto(Entreprise e, RecruitmentAuthorizations.Track track) {
+        Compte c = e.getCompte();
+        return new AccountDtos.CompanyDto(c.getId(), e.getId(), c.getEmail(), e.getRaisonSociale(), e.getSecteur(),
+                e.getVille(), e.getResponsableNom(), track.statut(), track.motif(), c.isActif());
     }
 
     private AccountDtos.TeacherDto toTeacherDto(Enseignant t) {

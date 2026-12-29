@@ -54,8 +54,9 @@ public class AccountController {
     @GetMapping("/companies")
     public Page<AccountDtos.CompanyDto> listCompanies(
             @RequestParam(name = "statut", required = false) Entreprise.StatutValidation statut,
+            @AuthenticationPrincipal CustomUserDetails user,
             @PageableDefault(size = 20) Pageable pageable) {
-        return accountService.listCompanies(statut, pageable);
+        return accountService.listCompanies(user.getCompteId(), statut, pageable);
     }
 
     @GetMapping("/teachers")

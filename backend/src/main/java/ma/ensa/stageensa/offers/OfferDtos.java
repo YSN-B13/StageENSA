@@ -34,5 +34,5 @@ public final class OfferDtos {
             InternshipType typeOffre, int dureeMois, LocalDate dateDebut, LocalDate dateFin, LocalDate dateLimite,
             String lieu, String ville, int nbPlaces, Long placesReservees, Long confirmations,
             List<Choice> filieres, List<Choice> competences, OfferStatus statut, String motifRefus,
-            Boolean eligible, boolean anneeArchivee) {}
+            Boolean eligible, boolean anneeArchivee, List<PublicationDecisions.Decision> publications) {}
 }

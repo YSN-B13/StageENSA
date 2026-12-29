@@ -172,7 +172,7 @@ class RecruitmentIntegrationTest {
                 offer.entrepriseId(), null, null);
         assertEquals(List.of(offer.id()), offers.list(student, filters, PageRequest.of(0, 20))
                 .map(OfferDtos.View::id).getContent());
-        assertFalse(offers.detail(offer.id(), student(differentTrack, 5)).eligible());
+        assertThrows(ResourceNotFoundException.class, () -> offers.detail(offer.id(), student(differentTrack, 5)));
         assertTrue(notifications.unreadCount(company.getCompteId()) >= 2);
     }
 
@@ -412,6 +412,12 @@ class RecruitmentIntegrationTest {
         var company = new Entreprise(account, "Atelier fictif", "Services", "Khouribga", "Recette");
         if (approved) company.setStatutValidation(Entreprise.StatutValidation.VALIDEE);
         companies.save(company);
+        if (approved) {
+            for (var filiere : List.of(track, differentTrack)) {
+                jdbc.update("insert into entreprise_filiere(entreprise_id,filiere_id,statut,origine) values (?,?,'VALIDEE','HERITEE')",
+                        company.getId(), filiere.getId());
+            }
+        }
         return new CustomUserDetails(account);
     }
 

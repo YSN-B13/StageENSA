@@ -111,13 +111,16 @@ public class Offer {
         transition(OfferStatus.EN_ATTENTE, now);
     }
 
-    void decide(String rejection, LocalDate today, Instant now) {
-        require(OfferStatus.EN_ATTENTE);
-        if (rejection == null && dateLimite.isBefore(today)) {
-            throw new ConflictException("OFFER_EXPIRED", "La date limite de l’offre est dépassée.");
+    void reflectPublications(boolean approved, boolean pending, String refusal, Instant now) {
+        if (approved) {
+            motifRefus = null;
+            transition(OfferStatus.PUBLIEE, now);
+        } else if (!pending) {
+            motifRefus = refusal;
+            transition(OfferStatus.REFUSEE, now);
+        } else {
+            updatedAt = now;
         }
-        motifRefus = rejection;
-        transition(rejection == null ? OfferStatus.PUBLIEE : OfferStatus.REFUSEE, now);
     }
 
     void correct(Instant now) {

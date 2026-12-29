@@ -256,7 +256,7 @@ class AccountsIntegrationTest {
         var registration = send(post(API + "/auth/register/company"), new MockHttpSession(),
                 Map.of("email", email, "password", PASSWORD, "nom", "Contact", "prenom", "Test",
                        "raisonSociale", "Atelier fictif", "secteur", "Industrie", "ville", "Khouribga",
-                       "responsableNom", "Contact Test"));
+                       "responsableNom", "Contact Test", "filiereIds", java.util.List.of(filiere.getId())));
         assertEquals(201, registration.getResponse().getStatus());
         var company = json(registration);
         assertEquals("EN_ATTENTE", company.path("statutValidation").asText());
@@ -276,14 +276,15 @@ class AccountsIntegrationTest {
         assertEquals(200, send(post(API + "/notifications/" + notices.get(0).path("id").asLong() + "/read"),
                 session, null).getResponse().getStatus());
         long companyId = company.path("entrepriseId").asLong();
+        long authorizationId = jdbc.queryForObject("select id from entreprise_filiere where entreprise_id=?", Long.class, companyId);
         var audit = json(mvc.perform(get(API + "/audit")
-                .param("entiteType", "ENTREPRISE")
-                .param("decision", "REFUS_ENTREPRISE")
+                .param("entiteType", "ENTREPRISE_FILIERE")
+                .param("decision", "ENTREPRISE_REFUSEE")
                 .param("size", "100")
                 .session(coordinator)).andReturn()).path("content");
         assertTrue(java.util.stream.StreamSupport.stream(audit.spliterator(), false)
-                .anyMatch(entry -> entry.path("entiteId").asLong() == companyId
-                && entry.path("decision").asText().equals("REFUS_ENTREPRISE")
+                .anyMatch(entry -> entry.path("entiteId").asLong() == authorizationId
+                && entry.path("decision").asText().equals("ENTREPRISE_REFUSEE")
                 && entry.path("motif").asText().equals("Dossier incomplet")));
     }
 
@@ -294,13 +295,13 @@ class AccountsIntegrationTest {
         var registration = send(post(API + "/auth/register/company"), new MockHttpSession(),
                 Map.of("email", email, "password", PASSWORD, "nom", "El Amrani", "prenom", "Mouna",
                        "raisonSociale", "Atlas Dossier", "secteur", "Industrie", "ville", "Rabat",
-                       "responsableNom", "Mouna El Amrani"));
+                       "responsableNom", "Mouna El Amrani", "filiereIds", java.util.List.of(filiere.getId())));
         assertEquals(201, registration.getResponse().getStatus());
         var dto = json(registration);
         long companyId = dto.path("entrepriseId").asLong();
         long accountId = dto.path("compteId").asLong();
         var approveSession = coordinator();
-        var rejectSession = coordinator(otherFiliere);
+        var rejectSession = coordinator();
         String path = API + "/accounts/" + accountId;
         try (var workers = Executors.newVirtualThreadPerTaskExecutor();
                 var connection = jdbc.getDataSource().getConnection();
@@ -344,7 +345,8 @@ class AccountsIntegrationTest {
             assertEquals(approved == 200 ? "VALIDEE" : "REFUSEE",
                     jdbc.queryForObject("select statut_validation from entreprise where id=?", String.class, companyId));
             assertEquals(1, jdbc.queryForObject("""
-                    select count(*) from historique_validation where entite_type='ENTREPRISE' and entite_id=?
+                    select count(*) from historique_validation h join entreprise_filiere f on f.id=h.entite_id
+                    where h.entite_type='ENTREPRISE_FILIERE' and f.entreprise_id=? and h.decision<>'ENTREPRISE_DEMANDE'
                     """, Integer.class, companyId));
             assertEquals(1, jdbc.queryForObject(
                     "select count(*) from notification where destinataire_compte_id=?", Integer.class, accountId));

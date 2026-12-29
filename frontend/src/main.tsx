@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { api, apiUrl, ApiError, noticeContent } from './api'
-import type { AcademicYear, Account, Audit, Choice, Notice, Page, Profile, Role, Status } from './api'
+import type { AcademicYear, Account, Audit, Choice, Notice, Page, Profile, RecruitmentTrack, Role, Status } from './api'
 import { Feedback, Field, Loading, Paged, TableScroll, useAction, useData } from './ui'
 import { ApplicationsPage, OfferPage } from './internships'
 import { ConventionsPage } from './conventions'
@@ -40,7 +40,7 @@ function PublicPage({ route, onLogin }: { route: string; onLogin: (profile: Prof
   const student = route === 'inscription-etudiant'
   const company = route === 'inscription-entreprise'
   const login = !student && !company
-  const filieres = useData<Choice[]>(student ? '/referentials/filieres' : null)
+  const filieres = useData<Choice[]>(student || company ? '/referentials/filieres' : null)
   const years = useData<AcademicYear[]>(student ? '/referentials/academic-years' : null)
   const action = useAction()
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -53,7 +53,8 @@ function PublicPage({ route, onLogin }: { route: string; onLogin: (profile: Prof
       return
     }
     const data = student ? { ...values, filiereId: Number(values.filiereId),
-      anneeUniversitaireId: Number(values.anneeUniversitaireId), anneeEtude: Number(values.anneeEtude) } : values
+      anneeUniversitaireId: Number(values.anneeUniversitaireId), anneeEtude: Number(values.anneeEtude) } :
+      { ...values, filiereIds: new FormData(event.currentTarget).getAll('filiereIds').map(Number) }
     void action.run(() => api(student ? '/auth/register/student' : '/auth/register/company', 'POST', data),
       'Compte créé. Vous pouvez vous connecter et suivre sa validation.')
   }
@@ -83,9 +84,12 @@ function PublicPage({ route, onLogin }: { route: string; onLogin: (profile: Prof
             <Field name="secteur" label="Secteur" maxLength={100} required />
             <Field name="ville" label="Ville" maxLength={80} required />
             <Field name="responsableNom" label="Nom du responsable" maxLength={120} required />
+            <label>Filières de recrutement<select name="filiereIds" multiple required>
+              {filieres?.data?.map(item => <option key={item.id} value={item.id}>{item.libelle}</option>)}
+            </select></label>
           </div>}
           {action.feedback}
-          <button disabled={action.busy || (student && (!filieres?.data || !years?.data))}>
+          <button disabled={action.busy || ((student || company) && !filieres?.data) || (student && !years?.data)}>
             {action.busy ? 'En cours…' : login ? 'Se connecter' : 'Créer mon compte'}
           </button>
         </form>
@@ -290,6 +294,37 @@ function AuditPage() {
     </table></TableScroll>}</Paged></section>
 }
 
+function CompanyRecruitment() {
+  const [revision, refresh] = useState(0)
+  const requests = useData<RecruitmentTrack[]>('/profile/me/recruitment', revision)
+  const tracks = useData<Choice[]>('/referentials/filieres')
+  const action = useAction()
+  const remaining = tracks?.data?.filter(track => !requests?.data?.some(request => request.filiereId === track.id))
+  return <section className="card">
+    <h2>Autorisations de recrutement</h2>
+    <Feedback error={requests?.error || tracks?.error} />{action.feedback}
+    {requests?.data && (requests.data.length === 0 ? <p>Aucune demande déposée.</p> : <ul>
+      {requests.data.map(request => <li key={request.filiereId}>{request.libelle} · <Badge status={request.statut} />
+        {request.origine === 'HERITEE' && ' · Autorisation héritée'}
+        {request.motif && <p>{request.motif}</p>}</li>)}
+    </ul>)}
+    {requests?.data && !!remaining?.length && <form onSubmit={event => {
+      event.preventDefault()
+      const data = formValues(event.currentTarget)
+      void action.run(async () => {
+        await api('/profile/me/recruitment', 'POST', {filiereId:Number(data.filiereId)})
+        refresh(value => value + 1)
+      }, 'Demande transmise.')
+    }}>
+      <label>Nouvelle filière<select name="filiereId" required defaultValue="">
+        <option value="">Sélectionner</option>
+        {remaining.map(track => <option key={track.id} value={track.id}>{track.libelle}</option>)}
+      </select></label>
+      <button disabled={action.busy}>Demander l’autorisation</button>
+    </form>}
+  </section>
+}
+
 const navigation = [
   ['accueil', 'Vue d’ensemble'], ['profil', 'Mon profil'], ['notifications', 'Notifications'],
 ] as const
@@ -417,6 +452,7 @@ function Workspace({ profile, route, update, onLogout }: {
             </div>
           </section> : <StudentDashboard />)}
         {current[0] === 'accueil' && profile.role === 'ENTREPRISE' && <CompanyDashboard />}
+        {current[0] === 'accueil' && profile.role === 'ENTREPRISE' && <CompanyRecruitment />}
         {current[0] === 'accueil' && profile.role === 'ENSEIGNANT' && <TeacherDashboard />}
         {current[0] === 'accueil' && profile.role === 'COORDINATEUR' && <CoordinatorDashboard />}
         {current[0] === 'profil' && <ProfilePage profile={profile} update={update} />}

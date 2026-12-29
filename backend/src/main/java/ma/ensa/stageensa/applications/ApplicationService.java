@@ -40,12 +40,13 @@ public class ApplicationService {
     private final NotificationService notifications;
     private final AuditService audit;
     private final ClockProvider clock;
+    private final PublicationDecisions publications;
 
     ApplicationService(ApplicationRepository applications, OfferRepository offers, EtudiantRepository students,
             InscriptionUniversitaireRepository enrollments, CoordinateurRepository coordinators,
             InterviewRepository interviews, DraftConventionRepository conventions,
             ApplicationDocuments documents, ParametreService parameters, ReferentialService referentials,
-            NotificationService notifications, AuditService audit, ClockProvider clock) {
+            NotificationService notifications, AuditService audit, ClockProvider clock, PublicationDecisions publications) {
         this.applications = applications;
         this.offers = offers;
         this.students = students;
@@ -59,6 +60,7 @@ public class ApplicationService {
         this.notifications = notifications;
         this.audit = audit;
         this.clock = clock;
+        this.publications = publications;
     }
 
     public ApplicationDtos.View submit(CustomUserDetails user, ApplicationDtos.Submission data,
@@ -73,7 +75,7 @@ public class ApplicationService {
         var enrollment = enrollments.findByEtudiantCompteIdAndAnneeUniversitaireId(user.getCompteId(),
                         offer.getAnneeUniversitaire().getId())
                 .orElseThrow(ApplicationService::notEligible);
-        if (!offer.targets(enrollment.getFiliere().getId())
+        if (!publications.approved(offer, enrollment.getFiliere().getId())
                 || (offer.getTypeOffre() == InternshipType.PFE && !enrollment.isEstDerniereAnnee())) {
             throw notEligible();
         }
