@@ -117,3 +117,25 @@ $demoApp = docker compose -p stageensa-demo --env-file private/demo-compose.env 
 docker run --rm --network stageensa-demo_private --user 10001:10001 --volumes-from $demoApp --env-file private/demo-seed.env --mount "type=bind,src=$($PWD.Path),dst=/work,readonly" -w /work eclipse-temurin:25-jdk java scripts/demo/Launch.java target/stageensa.jar --charger-donnees-fictives
 docker compose -p stageensa-demo --env-file private/demo-compose.env up -d --wait app
 ```
+
+## Administration locale des filières et des coordinateurs
+
+Exécuter le CLI depuis un terminal de confiance avec un JDK 25 et un JAR StageENSA. La migration V8 doit déjà avoir été validée sur la cible. Le CLI requiert les variables de processus `STAGEENSA_ADMIN_URL`, `STAGEENSA_ADMIN_USER`, `STAGEENSA_ADMIN_PASSWORD` et `STAGEENSA_ADMIN_TARGET`. La cible a la forme `schéma/port/UUID-serveur` et doit correspondre à MySQL. L’adresse JDBC doit être locale. Les identifiants SQL doivent appartenir à un opérateur autorisé. Le CLI saisit le mot de passe temporaire avec un terminal masqué. L’option d’environnement `STAGEENSA_ADMIN_PASSWORD_STDIN=1` accepte une ligne par une entrée standard privée pour l’automatisation.
+
+```powershell
+pwsh -File scripts/admin/stageensa-admin.ps1 -Jar target/stageensa.jar track-create SIR "Systèmes et réseaux" "Ouverture de la filière"
+pwsh -File scripts/admin/stageensa-admin.ps1 -Jar target/stageensa.jar coordinator-create coord.sir@example.test Alaoui Nour "Nomination locale"
+pwsh -File scripts/admin/stageensa-admin.ps1 -Jar target/stageensa.jar assign coord.sir@example.test SIR "Affectation initiale"
+pwsh -File scripts/admin/stageensa-admin.ps1 -Jar target/stageensa.jar history
+```
+
+Autres commandes :
+
+| Commande | Arguments |
+|---|---|
+| `track-update` | Code, nouveau libellé, motif |
+| `disable` | E-mail du coordinateur, motif |
+| `replace` | E-mail sortant, e-mail entrant, motif |
+| `revoke` | E-mail du coordinateur, motif |
+
+La création du compte le laisse inactif jusqu’à l’affectation. Le remplacement active l’entrant et désactive le sortant dans une seule transaction. Le dernier coordinateur actif d’une filière est protégé. La révision de session est incrémentée lors de la désactivation et de la révocation. Le journal conserve le compte, la filière si applicable, l’opérateur système, l’horodatage et le motif. L’affectation cible un compte sans filière ou déjà rattaché à la même filière. Pour un changement de filière, créer et affecter un nouveau compte afin de conserver les rattachements historiques.
