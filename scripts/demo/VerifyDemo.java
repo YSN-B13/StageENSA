@@ -20,7 +20,18 @@ final class VerifyDemo {
         for (var entry : COUNTS.entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
             require(connection, "select count(*) from " + entry.getKey(), entry.getValue(), entry.getKey());
         }
-        require(connection, "select count(*) from flyway_schema_history where success", 8, "Migrations Flyway");
+        require(connection, "select count(*) from flyway_schema_history where success", 13, "Migrations Flyway");
+        require(connection, "select count(*) from etudiant where statut_validation='VALIDE'", 40,
+                "Dossiers étudiants validés");
+        require(connection, """
+                select count(*) from candidature c join entretien e on e.candidature_id=c.id
+                where c.statut in ('ACCEPTEE','CONFIRMEE','REFUSEE') and coalesce(e.statut,'')<>'REALISE'
+                """, 0, "Décisions précédées d’un entretien réalisé");
+        require(connection, """
+                select count(*) from convention c where c.pdf_valide is not null and not exists (
+                  select 1 from convention_version v where v.convention_id=c.id
+                  and v.version_document=1 and v.empreinte=lower(sha2(c.pdf_valide,256)))
+                """, 0, "Empreintes des PDF de convention");
         for (String track : List.of("IID", "GI")) {
             require(connection, """
                     select count(*) from inscription_universitaire i join filiere f on f.id=i.filiere_id
@@ -57,7 +68,9 @@ final class VerifyDemo {
         require(connection, """
                 select count(*) from candidature c join inscription_universitaire i on i.id=c.inscription_id
                 where (c.type_offre='PFE' and not i.est_derniere_annee)
-                   or not exists (select 1 from offre_filiere f where f.offre_id=c.offre_id and f.filiere_id=i.filiere_id)
+                   or not exists (select 1 from offre_publication_filiere f join offre o on o.id=f.offre_id
+                        where f.offre_id=c.offre_id and f.filiere_id=i.filiere_id
+                        and f.revision=o.revision_soumission and f.statut='VALIDEE')
                 """, 0, "Candidatures hors filière ou niveau");
         require(connection, """
                 select count(*) from candidature c left join convention v on v.candidature_id=c.id

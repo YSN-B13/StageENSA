@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory)][string]$ClientOptions,
     [Parameter(Mandatory)][pscredential[]]$Coordinators,
     [Parameter(Mandatory)][pscredential[]]$OtherRoles,
-    [ValidateSet('stageensa_rc_multifiliere','stageensa_qa811')][string]$Schema = 'stageensa_rc_multifiliere'
+    [ValidateSet('stageensa_rc_multifiliere','stageensa_qa811','stageensa_perf82')][string]$Schema = 'stageensa_rc_multifiliere'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -112,6 +112,8 @@ where i.annee_universitaire_id=$yearId and i.filiere_id=$track;
                 })
             } finally { $reader.Dispose() }
             if ((($actual | Sort-Object -CaseSensitive) -join "`n") -cne ($expected -join "`n")) {
+                Compare-Object -ReferenceObject $expected -DifferenceObject $actual -CaseSensitive |
+                    ForEach-Object { Write-Verbose "$($_.SideIndicator) $($_.InputObject)" }
                 throw "Lignes divergentes pour $resource, filière $track, année $yearId."
             }
             if ($actual.Count -eq 0) { $empty++ }

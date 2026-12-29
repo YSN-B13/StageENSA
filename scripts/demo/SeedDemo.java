@@ -52,7 +52,8 @@ class SeedDemo {
     private static final LocalDate REFERENCE = LocalDate.of(2026, 12, 26);
     private static final String DOMAIN = "@example.test";
     private static final String PASSWORD = "StageENSA-Fictif-2027!";
-    private static final Pattern TARGET = Pattern.compile("jdbc:mysql://(127[.]0[.]0[.]1|localhost|mysql):([0-9]{1,5})/(stageensa_dev|stageensa_demo)");
+    private static final Pattern TARGET = Pattern.compile(
+            "jdbc:mysql://(127[.]0[.]0[.]1|localhost|mysql):([0-9]{1,5})/(stageensa_dev|stageensa_demo(?:_[a-z0-9]{1,20})?)");
     private final ConfigurableApplicationContext context;
     private final JdbcTemplate jdbc;
     private final ClockProvider clock;
@@ -81,7 +82,7 @@ class SeedDemo {
         var matcher = TARGET.matcher(target);
         if (!matcher.matches() || ("stageensa_dev".equals(matcher.group(3))
                 && (!Set.of("localhost", "127.0.0.1").contains(matcher.group(1)) || !"3306".equals(matcher.group(2))))) {
-            throw new IllegalArgumentException("Schéma refusé. Utilisez stageensa_demo ou stageensa_dev sur la boucle locale :3306.");
+            throw new IllegalArgumentException("Schéma refusé. Utilisez un schéma stageensa_demo dédié ou stageensa_dev sur la boucle locale :3306.");
         }
         String profile = System.getenv("SPRING_PROFILES_ACTIVE");
         if (profile != null && !Set.of("", "dev", "mysql").contains(profile)) {

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { origin, Session } from '../phase81/http-check.mjs'
 
-assert.equal(origin, 'http://127.0.0.1:38082', 'La matrice RG6 est réservée au JAR HTTP de recette')
+assert.ok(['http://127.0.0.1:38082', 'http://127.0.0.1:38081'].includes(origin),
+  'La matrice RG6 est réservée aux instances HTTP de recette')
 const accounts = {
   iid: 'coord.iid', gi: 'coord.gi', studentI: 'etudiant.07', studentG: 'etudiant.27',
   teacherI: 'enseignant.01', teacherG: 'enseignant.06', companyI: 'entreprise.05', companyG: 'entreprise.09',
