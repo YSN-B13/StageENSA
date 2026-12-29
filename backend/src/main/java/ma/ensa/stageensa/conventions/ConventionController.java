@@ -17,10 +17,12 @@ import org.springframework.web.multipart.MultipartFile;
 public class ConventionController {
     private final ConventionService conventions;
     private final AvenantService amendments;
+    private final ConventionApprovalService approvals;
 
-    public ConventionController(ConventionService conventions, AvenantService amendments) {
+    public ConventionController(ConventionService conventions, AvenantService amendments, ConventionApprovalService approvals) {
         this.conventions = conventions;
         this.amendments = amendments;
+        this.approvals = approvals;
     }
 
     @GetMapping("/conventions")
@@ -83,6 +85,31 @@ public class ConventionController {
     @PostMapping("/conventions/{id}/sign")
     public ConventionDtos.View sign(@PathVariable Long id, @AuthenticationPrincipal CustomUserDetails user) {
         return conventions.sign(id, user);
+    }
+
+    @GetMapping("/conventions/{id}/approvals")
+    public List<ConventionApprovalService.Version> approvals(@PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails user) {
+        return approvals.list(id, user);
+    }
+
+    @PostMapping("/conventions/{id}/approvals")
+    public ConventionApprovalService.Version approveVersion(@PathVariable Long id,
+            @Valid @RequestBody ConventionApprovalService.Input data, @AuthenticationPrincipal CustomUserDetails user) {
+        return approvals.approve(id, user, data);
+    }
+
+    @PostMapping("/conventions/{id}/approval-versions")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ConventionApprovalService.Version revise(@PathVariable Long id, @AuthenticationPrincipal CustomUserDetails user) {
+        return approvals.revise(id, user);
+    }
+
+    @GetMapping("/conventions/{id}/approval-versions/{version}/{variant:pdf|final-pdf}")
+    public ResponseEntity<Resource> approvalPdf(@PathVariable Long id, @PathVariable int version,
+            @PathVariable String variant, @AuthenticationPrincipal CustomUserDetails user) {
+        var document = approvals.download(id, version, variant.equals("final-pdf"), user);
+        return attachment(document.content(), document.filename());
     }
 
     @GetMapping("/tutors")

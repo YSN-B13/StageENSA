@@ -12,6 +12,8 @@ class SignedDocument {
     Long conventionId;
     @Column(nullable = false)
     int version;
+    @Column(nullable = false)
+    int versionPdfValide = 1;
     @Column(nullable = false, length = 255)
     String chemin;
     @Column(nullable = false, length = 150)

@@ -302,7 +302,7 @@ function ConventionDetails({ id, profile }: { id: string; profile: Profile }) {
         {coordinator && beforeStart && c.statut === 'VALIDEE' && <>
           <button className="secondary" onClick={() => setPanel('supervisor')}>Affecter un encadrant</button>
           {c.encadrantId && c.documentSigneDisponible && <button disabled={action.busy}
-            onClick={() => mutate('sign')}>Enregistrer la signature</button>}
+            onClick={() => mutate('sign')}>Enregistrer le document signé manuellement</button>}
         </>}
         {coordinator && !['SIGNEE','ANNULEE'].includes(c.statut) &&
           <button className="secondary" onClick={() => setPanel('cancel')}>Annuler la convention</button>}
@@ -316,6 +316,8 @@ function ConventionDetails({ id, profile }: { id: string; profile: Profile }) {
       }}><label>Convention signée (PDF)<input name="file" type="file" accept="application/pdf,.pdf" required /></label>
         <button disabled={action.busy}>Déposer le document signé</button></form>}
     </section>
+    {c.pdfDisponible && <ConventionApprovals path={path} role={profile.role} revision={revision}
+      editable={beforeStart && !c.anneeArchivee && c.statut === 'VALIDEE'} onChanged={refresh} />}
     {company && c.statut === 'BROUILLON' && <ConventionForm convention={c} onSaved={refresh} />}
     {c.statut === 'SIGNEE' && <>
       {c.typeOffre === 'PFE' && profile.role !== 'ENTREPRISE' &&
@@ -324,6 +326,60 @@ function ConventionDetails({ id, profile }: { id: string; profile: Profile }) {
       <FollowupPanel convention={c} profile={profile} />
     </>}
   </div>
+}
+
+type ApprovalVersion = {
+  numero: number; empreinte: string; finalDisponible: boolean;
+  approbations: { compteId: number; identite: string; role: Profile['role']; signeeLe: string }[];
+}
+
+function ConventionApprovals({ path, role, revision, editable, onChanged }: {
+  path: string; role: Profile['role']; revision: number; editable: boolean; onChanged: () => void;
+}) {
+  const result = useData<ApprovalVersion[]>(`${path}/approvals`, revision)
+  const action = useAction()
+  const [viewed, setViewed] = useState<number>()
+  const [revisionPending, setRevisionPending] = useState(false)
+  const current = result?.data?.[0]
+  if (!current) return result?.error ? <Feedback error={result.error} /> : null
+  const versionPath = (v: ApprovalVersion) => `${path}/approval-versions/${v.numero}`
+  const canSign = editable && role !== 'ENSEIGNANT' && !current.approbations.some(proof => proof.role === role)
+  const update = (route: string, body?: object) => void action.run(async () => {
+    await api(`${path}/${route}`, 'POST', body)
+    setViewed(undefined)
+    setRevisionPending(false)
+    onChanged()
+  }, 'Dossier d’approbation mis à jour.')
+  return <section className="card">
+    <h2>Approbation électronique interne</h2>
+    <p>Version {current.numero} · {current.approbations.length}/3 approbations</p>
+    {action.feedback}
+    <p><a href={apiUrl(`${versionPath(current)}/pdf`)} onClick={() => setViewed(current.numero)}
+      target="_blank" rel="noreferrer">Consulter le PDF de la version {current.numero}</a></p>
+    {current.finalDisponible && <p><a href={apiUrl(`${versionPath(current)}/final-pdf`)}>Télécharger le PDF approuvé</a></p>}
+    {canSign && <form key={current.numero} className="inline-form" onSubmit={event => {
+      event.preventDefault()
+      const data = new FormData(event.currentTarget)
+      update('approvals', { version: current.numero, empreinte: current.empreinte, consentement: data.has('consentement') })
+    }}><label><input type="checkbox" name="consentement" required disabled={viewed !== current.numero} />
+      J’ai consulté ce PDF et je consens à approuver cette version.</label>
+      <button disabled={action.busy || viewed !== current.numero}>Signer la convention</button>
+    </form>}
+    {editable && role === 'COORDINATEUR' && (revisionPending
+      ? <p>La nouvelle version nécessitera trois nouvelles approbations.
+        {' '}<button disabled={action.busy} onClick={() => update('approval-versions')}>Confirmer la nouvelle version</button>
+        {' '}<button className="secondary" onClick={() => setRevisionPending(false)}>Annuler</button></p>
+      : <button className="secondary" onClick={() => setRevisionPending(true)}>Publier une nouvelle version</button>)}
+    <details><summary>Versions et preuves d’approbation</summary>
+      <ul>{result?.data?.map(v => <li key={v.numero}>
+        <a href={apiUrl(`${versionPath(v)}/pdf`)}>PDF v{v.numero}</a> · {v.approbations.length}/3
+        <p>SHA-256 · <code className="preserve-lines">{v.empreinte}</code></p>
+        {!!v.approbations.length && <ul>{v.approbations.map(proof => <li key={proof.compteId}>
+          {proof.identite} · {proof.role} · {time(proof.signeeLe)}
+        </li>)}</ul>}
+      </li>)}</ul>
+    </details>
+  </section>
 }
 
 function ConventionList({ profile }: { profile: Profile }) {

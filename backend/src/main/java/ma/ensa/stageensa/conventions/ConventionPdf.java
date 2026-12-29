@@ -6,6 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.time.format.DateTimeFormatter;
+import ma.ensa.stageensa.offers.OfferService;
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -30,6 +33,10 @@ class ConventionPdf {
     }
 
     byte[] generate(ConventionDtos.View view) {
+        return generate(view, 1);
+    }
+
+    byte[] generate(ConventionDtos.View view, int revision) {
         try (var document = new PDDocument(); var bytes = new ByteArrayOutputStream()) {
             PDFont font = Files.isRegularFile(fontPath) ? PDType0Font.load(document, fontPath.toFile())
                     : new PDType1Font(Standard14Fonts.FontName.HELVETICA);
@@ -59,7 +66,7 @@ class ConventionPdf {
                 try (var content = new PDPageContentStream(document, page)) {
                     line(content, font, 16, 785, "ENSA Khouribga");
                     line(content, font, 13, 760, "Convention de stage · " + view.numero());
-                    line(content, font, 10, 739, "Modèle provisoire de démonstration");
+                    line(content, font, 10, 739, "Modèle provisoire de démonstration · Version " + revision);
                     int offset = pageNumber * BODY_LINES;
                     for (int row = 0; row < Math.min(BODY_LINES, lines.size() - offset); row++) {
                         line(content, font, FONT_SIZE, 707 - row * LINE_HEIGHT, lines.get(offset + row));
@@ -71,6 +78,42 @@ class ConventionPdf {
             return bytes.toByteArray();
         } catch (IOException | IllegalArgumentException ex) {
             throw new IllegalStateException("Impossible de produire le PDF de la convention.", ex);
+        }
+    }
+
+    byte[] approved(byte[] original, String number, int revision, String hash, List<ConventionApprovalService.Proof> proofs) {
+        try (var document = Loader.loadPDF(original); var output = new ByteArrayOutputStream()) {
+            PDFont font = Files.isRegularFile(fontPath) ? PDType0Font.load(document, fontPath.toFile())
+                    : new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            var page = new PDPage(PDRectangle.A4);
+            document.addPage(page);
+            try (var content = new PDPageContentStream(document, page)) {
+                line(content, font, 16, 785, "Approbations électroniques internes");
+                var paragraphs = new ArrayList<>(List.of("Convention " + number + " · Version " + revision,
+                        "Empreinte SHA-256 du PDF approuvé", hash, ""));
+                var date = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss XXX").withZone(OfferService.MOROCCO);
+                for (var proof : proofs) {
+                    String role = switch (proof.role()) {
+                        case ETUDIANT -> "Étudiant";
+                        case ENTREPRISE -> "Entreprise";
+                        case COORDINATEUR -> "Coordinateur";
+                        case ENSEIGNANT -> throw new IllegalStateException("Rôle non signataire.");
+                    };
+                    paragraphs.add(role + " · " + proof.identite() + " · Compte " + proof.compteId());
+                    paragraphs.add(date.format(proof.signeeLe()) + " · Consentement explicite enregistré");
+                    paragraphs.add("");
+                }
+                int row = 0;
+                for (String paragraph : paragraphs) {
+                    for (String wrapped : wrap(paragraph, font)) {
+                        line(content, font, FONT_SIZE, 746 - row++ * LINE_HEIGHT, wrapped);
+                    }
+                }
+            }
+            document.save(output);
+            return output.toByteArray();
+        } catch (IOException | IllegalArgumentException ex) {
+            throw new IllegalStateException("Impossible de produire le récapitulatif des approbations.", ex);
         }
     }
 

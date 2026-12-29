@@ -39,12 +39,13 @@ public class ConventionService {
     private final ParametreService parameters;
     private final AvenantRepository amendments;
     private final ClockProvider clock;
+    private final ConventionVersionRepository versions;
 
     ConventionService(DraftConventionRepository conventions, ConventionAccess access, TuteurRepository tutors,
             EntrepriseRepository companies, EnseignantRepository teachers, SignedDocumentRepository signedDocuments,
             ConventionNumbers numbers, ConventionPdf pdf, TransactionalPdfStorage uploads, PdfStorageService storage,
             AuditService audit, NotificationService notifications, ParametreService parameters,
-            AvenantRepository amendments, ClockProvider clock) {
+            AvenantRepository amendments, ClockProvider clock, ConventionVersionRepository versions) {
         this.conventions = conventions;
         this.access = access;
         this.tutors = tutors;
@@ -60,6 +61,7 @@ public class ConventionService {
         this.parameters = parameters;
         this.amendments = amendments;
         this.clock = clock;
+        this.versions = versions;
     }
 
     @Transactional(readOnly = true)
@@ -119,6 +121,7 @@ public class ConventionService {
         c.seuilTresBien = thresholds.tresBien();
         c.transition(ConventionStatus.A_VALIDER, ConventionStatus.VALIDEE, null);
         c.pdfValide = pdf.generate(view(c, c.original()));
+        versions.save(new ConventionVersion(id, 1, c.pdfValide));
         decision(c, user, "CONVENTION_VALIDEE", "La convention " + c.numero + " est disponible pour signature.");
         return view(c, c.original());
     }
@@ -182,6 +185,7 @@ public class ConventionService {
         var doc = new SignedDocument();
         doc.conventionId = id;
         doc.version = signedDocuments.findFirstByConventionIdOrderByVersionDesc(id).map(d -> d.version + 1).orElse(1);
+        doc.versionPdfValide = currentPdfVersion(id);
         doc.chemin = uploads.store("conventions-signees", file,
                 parameters.getLongValue("CONVENTION_SIGNEE_TAILLE_MAX_MO", 10) * 1024 * 1024);
         doc.nomFichier = file.getOriginalFilename() == null || file.getOriginalFilename().isBlank()
@@ -202,11 +206,31 @@ public class ConventionService {
         }
         var document = signedDocuments.findFirstByConventionIdOrderByVersionDesc(id)
                 .orElseThrow(() -> new ConflictException("SIGNATURE_DOCUMENT_REQUIRED", "Déposez le document signé avant validation."));
+        if (document.versionPdfValide != currentPdfVersion(id)) {
+            throw new ConflictException("SIGNATURE_DOCUMENT_OUTDATED", "Déposez le document signé de la version en vigueur.");
+        }
         storage.loadPdf(document.chemin);
+        markSigned(c, user);
+        return view(c, c.original());
+    }
+
+    void finalizeApproval(DraftConvention c, CustomUserDetails actor) {
+        requireComplete(c);
+        if (c.getEncadrant() == null || !c.getEncadrant().getCompte().isActif()) {
+            throw new ConflictException("SIGNATURE_INCOMPLETE", "Un encadrant actif est requis.");
+        }
+        markSigned(c, actor);
+    }
+
+    private void markSigned(DraftConvention c, CustomUserDetails actor) {
         c.transition(ConventionStatus.VALIDEE, ConventionStatus.SIGNEE, null);
         c.signeeLe = clock.now();
-        decision(c, user, "CONVENTION_SIGNEE", "La signature de la convention " + c.numero + " a été enregistrée.");
-        return view(c, c.original());
+        decision(c, actor, "CONVENTION_SIGNEE", "La signature de la convention " + c.numero + " a été enregistrée.");
+    }
+
+    private int currentPdfVersion(Long id) {
+        return versions.summaries(id).stream().findFirst()
+                .map(ConventionVersionRepository.Summary::getVersionDocument).orElse(1);
     }
 
     public record Download(Resource content, String filename) {}
@@ -273,7 +297,7 @@ public class ConventionService {
                 c.periodiciteRapports, c.delaiRapports, null);
     }
 
-    private void decision(DraftConvention c, CustomUserDetails user, String event, String message) {
+    void decision(DraftConvention c, CustomUserDetails user, String event, String message) {
         var application = c.getApplication();
         audit.record("CONVENTION", c.getId(), event, c.motifDecision, user.getCompteId());
         String key = event + "_" + c.getId() + "_" + clock.now();

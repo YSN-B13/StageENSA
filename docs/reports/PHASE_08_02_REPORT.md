@@ -29,3 +29,9 @@ Le scénario HTTP vérifie une autorisation IID et un refus GI simultanés pour 
 V11 préserve les dossiers déjà décidés sans leur attribuer de présence. Les rendez-vous historiques des candidatures encore au statut ENTRETIEN restent planifiés. Le verrou de l’offre sérialise les transitions et la révision détecte deux modifications concurrentes du même rendez-vous. L’heure d’affichage est celle du Maroc. Les modifications écrivent une ligne d’historique et émettent un événement interne et d’outbox propre à la révision.
 
 Sur la copie MySQL 34382, Flyway a appliqué V11 et les huit sommes de contrôle des autres tables historiques concordaient. `node scripts/qa/phase82/interviews.mjs` a exercé la candidature 103 via HTTP et vérifié cinq entrées d’historique, deux décisions prématurées refusées, une annulation puis deux replanifications, un conflit HTTP 409 en concurrence et l’acceptation après réalisation. Le test d’intégration couvre aussi le refus après absence. La livraison SMTP des nouveaux événements reste à vérifier.
+
+## EXT-05 — Approbation électronique interne
+
+V12 conserve les PDF déjà validés en version 1 et ne crée aucune approbation historique. Une approbation est liée au compte authentifié, au rôle, à la version et au SHA-256 du PDF conservé. Les transactions verrouillent la même convention pour l’approbation, le changement de version et le dépôt signé manuellement. Une nouvelle version conserve les preuves antérieures et exige de nouvelles approbations. Le PDF final reprend le document approuvé et une page récapitulative. Le circuit de dépôt manuel de F4.5 reste disponible.
+
+Sur MySQL isolé, `node scripts/qa/phase82/convention-approvals.mjs` a vérifié le hash, l’accès par filière, le refus du rôle enseignant et du consentement absent, le rejeu d’une ancienne version, la concurrence entre les deux dernières parties, le passage de la convention 14 à SIGNEE et la conservation octet pour octet du PDF de la version 1.
