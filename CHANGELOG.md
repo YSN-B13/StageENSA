@@ -1,5 +1,16 @@
 # Historique des versions
 
+## 1.0.0
+
+- Portail de gestion des stages et PFE pour les quatre rôles, de l’inscription à l’archivage.
+- Gestion par filière des validations des étudiants, des autorisations des entreprises et des décisions de publication des offres.
+- Entretiens replanifiables et approbations électroniques internes de conventions PDF, avec maintien du dépôt manuel signé.
+- Suivi des stages, soutenances PFE, calcul des notes, procès-verbaux, statistiques et exports CSV.
+- Dispatcher SMTP avec transaction par message, identifiant stable et conservation du résultat incertain.
+- Distribution Maven Wrapper et Docker Compose, jeu de démonstration, CI et guide de vérification.
+
+[Notes de version](docs/RELEASE_NOTES_1.0.0.md) · [Recette finale](docs/reports/FINAL_ACCEPTANCE_REPORT.md)
+
 ## Nettoyage du candidat autonome
 
 - Sauvegarde de la refonte UI des quatre rôles et de sa recette visuelle.
@@ -13,7 +24,7 @@
 - Installation MySQL par Flyway et adoption explicite d’une copie de schéma v7 vérifiée.
 - Configuration externe, Docker Compose, sonde Actuator et OpenAPI en développement.
 
-## 1.0.0 — Release Candidate en vérification
+## Vérifications du candidat historique
 
 - Les jobs d’expiration et de rappel respectent le verrou transactionnel de l’archivage.
 - Les seuils de mention sont configurables et figés à la validation de la convention.

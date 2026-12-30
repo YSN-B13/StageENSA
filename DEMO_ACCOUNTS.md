@@ -1,6 +1,6 @@
-# Comptes fictifs de démonstration
+# Comptes fictifs de démonstration — StageENSA 1.0.0
 
-Mot de passe fictif commun `StageENSA-Fictif-2027!`.
+Ces comptes sont créés par le [chargement du jeu fictif](README.md#4-données-de-démonstration-reproductibles) sur une base de démonstration dédiée. Leur mot de passe fictif commun est `StageENSA-Fictif-2027!`.
 
 | Identifiant fictif | Profil | Scénario |
 |---|---|---|
@@ -18,6 +18,7 @@ Mot de passe fictif commun `StageENSA-Fictif-2027!`.
 | `entreprise.09@example.test` | Safranis Agro Systèmes, Meknès | Suivre le recrutement et les stages de la filière GI. |
 | `entreprise.14@example.test` | Bab Ocean Studio, Essaouira | Consulter le motif du refus de validation. |
 | `entreprise.15@example.test` | Sebou Services Cartographiques, Kénitra | Consulter le compte en attente de validation. |
+
 ## Scénarios de recette 8.3
 
 - Coordinateurs fictifs `coord.iid@example.test` et `coord.gi@example.test` pour comparer l’examen des demandes et les tableaux de bord par filière.

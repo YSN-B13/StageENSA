@@ -27,6 +27,9 @@ config/stageensa-local.properties
 /private/
 *.sql.gz
 *.sql.dump
+*.dump.sql
+*.backup.sql
+/dumps/
 
 # Frontend
 frontend/node_modules/

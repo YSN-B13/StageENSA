@@ -1,5 +1,38 @@
 # Recette académique finale — StageENSA
 
+## Phase 9 — Préparation de StageENSA v1.0.0
+
+### Git et confidentialité
+
+Au départ, `main` pointait sur `4f03ff5`, avec un arbre propre, 14 commits d’avance et aucun retard sur `origin/main`. Le remote `origin` correspond à `YSN-B13/StageENSA`. La lecture de GitHub a confirmé la tête distante `34f5710`. Le tag historique `legacy-wildfly-v7` pointe localement sur `950339e`. Les références `legacy-wildfly-v7` et `v1.0.0` étaient absentes sur le remote lors de l’audit. La recette 8.3 reste référencée par `4f03ff5`.
+
+L’audit a parcouru les 25 commits accessibles des références locales et distantes présentes, dont 799 blobs. Les recherches couvrent les signatures de clés et jetons, les affectations d’identifiants, les chemins de données privées, les sauvegardes et les configurations locales. Aucun des 328 PDF historiques comparés par SHA-256 ne correspond à un PDF dans Git. Les répertoires privés, les sorties de build, les fichiers de configuration locale et les volumes de données sont exclus de la distribution. Les anciens chemins absolus relevés dans l’archive de documentation décrivent des vérifications historiques.
+
+**Publication bloquée.** Une ancienne révision de `config/stageensa-local.properties.example`, présente dans l’historique de `origin/main`, contient une valeur qui correspond au mot de passe MySQL actif du fichier de configuration principal. Les variables MySQL du compte applicatif et de `root` dans le `.env` local contiennent la même valeur. Le blob concerné est `ae7b489262fcb624b9cd23fda6ac59dca2fd43e1`. La valeur a été supprimée du modèle courant. L’historique est conservé. Une recherche générique Gitleaks n’a pas détecté cette valeur. La comparaison confidentielle avec la configuration locale a établi le rapprochement.
+
+La remise en état nécessite de révoquer ou remplacer le mot de passe concerné partout où il est réutilisé, de mettre à jour les configurations privées et de confirmer que l’ancienne valeur a perdu ses accès. Le traitement de l’historique distant nécessite une décision séparée du propriétaire du dépôt, avec prise en compte des copies déjà distribuées. La publication attend cette décision et une autorisation explicite.
+
+`npm audit` signale un avis modéré sur `minimatch`, dépendance transitive de l’outillage de développement. `npm audit --omit=dev` retourne zéro avis. Le JAR embarque les fichiers compilés par Vite. Le verrou de dépendances du candidat validé a été conservé. [Avis GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr)
+
+### Distribution et portabilité
+
+Les copies de test proviennent de `git archive 4f03ff5`, avec les changements de préparation de la version. Le build Windows utilise un cache Maven et un cache npm vierges, un JDK 25.0.5, Node 22.23.3 et MySQL 26.10.0 dédié. `mvnw.cmd -B -ntp -Pmysql-integration clean verify` passe, avec 29 tests Surefire exécutés, 17 réservés au profil d’intégration et 35 tests Failsafe réussis. TypeScript, ESLint, les quatre tests Vitest et Vite passent. Voir `windows-build.log`, `windows-typecheck.log`, `windows-lint.log` et `windows-test.log`.
+
+Le workflow `.github/workflows/ci.yml` passe `actionlint`. Les commandes de CI ont été rejouées dans un conteneur Linux via Docker Desktop, avec Temurin 25.0.1, Node 22.23.3 et un service MySQL 26.10.0 distinct. Le script de droits MySQL du workflow et `./mvnw -B -ntp -Pmysql-integration clean verify` passent, avec les mêmes 29 tests Surefire et 35 tests Failsafe réussis. TypeScript, ESLint, les quatre tests Vitest et Vite passent. La première exécution complète a été interrompue par la résolution DNS de Maven Central. La relance a réutilisé le cache Maven créé par le build Windows. Vérification locale terminée. L’exécution hébergée sur GitHub reste à faire après publication. Voir `actionlint-status`, `linux-ci-final.log` et `linux-ci-retry.log`.
+
+Le JAR natif et l’image Compose reconstruite sans cache ont chacun démarré sur un schéma et un stockage documentaire neufs. Les modes `--charger-donnees-fictives` et `--verifier-donnees-fictives` ont validé les 13 migrations et les 328 PDF du jeu fictif. Compose a démarré MySQL, l’application et Mailpit sur un projet et des volumes isolés. Les deux applications de test ont répondu `UP`. Les 13 captures de la galerie proviennent exclusivement du jeu fictif isolé. La base principale a été contrôlée en lecture seule. Les empreintes de ses 305 fichiers et de ses 23 PDF stockés en base concordent avec la référence 8.3. Voir `native-seed-*`, `compose-seed-*`, `compose-start.log`, `gallery-final.log` et `main-pdf-integrity.log`.
+
+| Archive 1.0.0 | SHA-256 |
+|---|---|
+| `stageensa.jar` de distribution | `6de7d95762421dfdefc3f3b8022a45086fdd10caff0c596b7262a1743e8ab983` |
+| JAR extrait de l’image Compose | `c5d65f939ca51ce6cf8086ad8d29067cf42a6a01a473c2497c85414acefea74e` |
+
+Les archives ont des empreintes distinctes et leurs 347 entrées applicatives et de dépendances comparées sont identiques. La comparaison avec le JAR de recette 8.3 concorde aussi sur ces 347 entrées après normalisation des fins de ligne de trois scripts SQL. Aucun code métier n’a changé depuis la recette 8.3. Son bilan reste de 84 exigences et six extensions validées et neuf essais de performance conformes. Voir `parity-v100.log` et la [matrice de traçabilité](../design/REQUIREMENTS_TRACEABILITY.md).
+
+Les preuves de cette vérification sont conservées localement sous `private/phase09/`. macOS est documenté et n’a pas été testé. La recette 8.3 atteste le GO technique et fonctionnel. La validation académique est distincte.
+
+**Phase 9** · Préparation locale et vérifications de distribution conformes. Publication GitHub bloquée jusqu’à la révocation du secret exposé, à la décision sur l’historique et à l’autorisation de publication.
+
 ## Phase 8.3 — Recette finale et stabilisation
 
 La phase part de `a27cb1c` sur `main`, dont l’arbre Git était propre. Le point de retour historique est `17b4c25`. Les opérations métier et les migrations de recette utilisent des instances MySQL de boucle locale dédiées. Le gel fonctionnel couvre les sept modules et les six extensions.

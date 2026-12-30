@@ -1,8 +1,31 @@
 # StageENSA 1.0.0
 
-StageENSA gère les stages et PFE de l’ENSA Khouribga. Le JAR Spring Boot sert l’interface React et l’API `/api/v1` avec Tomcat embarqué. Flyway versionne le schéma MySQL. Utiliser Docker Compose pour démarrer les services ensemble, ou Maven Wrapper pour produire `target/stageensa.jar` depuis les sources.
+StageENSA centralise les stages et projets de fin d’études de l’ENSA Khouribga. Le portail suit le dossier depuis l’inscription et la candidature jusqu’à l’évaluation, la soutenance et l’archivage. Il donne aux équipes de coordination des indicateurs par filière et conserve l’historique des décisions.
 
-Les résultats de validation du dépôt et l’empreinte du JAR figurent dans le [rapport de nettoyage](CLEANUP_REPORT.md). L’[ADR-002](docs/adr/ADR-002-standalone-maven.md) consigne la décision d’architecture.
+Les [notes de version](docs/RELEASE_NOTES_1.0.0.md), le [guide de démonstration](docs/DEMO_SCENARIO.md) et les [comptes fictifs](DEMO_ACCOUNTS.md) accompagnent le livrable.
+
+![Page de connexion de StageENSA](docs/screenshots/v1.0.0/connexion.png)
+
+## Quatre espaces utilisateurs
+
+| Rôle | Principales actions |
+|---|---|
+| Étudiant | Compléter son profil, consulter le catalogue, postuler, suivre la convention et déposer ses rapports. |
+| Entreprise | Demander des autorisations de recrutement, publier des offres, traiter les candidatures, planifier les entretiens et évaluer les stagiaires. |
+| Enseignant | Encadrer, commenter les rapports et saisir les notes des soutenances dont il est juré. |
+| Coordinateur | Valider les dossiers de sa filière, affecter les encadrants, organiser les soutenances et exploiter les tableaux de bord et exports. |
+
+Les sept modules couvrent les comptes et la sécurité, les offres, les candidatures et entretiens, les conventions, l’encadrement et le suivi, les soutenances et notes, puis les notifications et tableaux de bord.
+
+Les six extensions ajoutent l’administration locale des filières et coordinateurs, la validation des étudiants, les autorisations et publications par filière, le cycle complet des entretiens, l’approbation électronique interne des conventions et les indicateurs filtrés de coordination.
+
+## Architecture et prérequis
+
+- Le JAR Java 25 regroupe un backend Spring Boot 3.5.16, l’API REST `/api/v1`, Tomcat embarqué et le frontend React 19 compilé avec TypeScript et Vite. Spring Security gère les sessions et la protection CSRF. Spring Data JPA et Flyway s’appuient sur MySQL 26.10.0. PDFBox génère les documents et Spring Mail remet les notifications SMTP. [ADR-002](docs/adr/ADR-002-standalone-maven.md)
+- Pour le build natif, installer un JDK 25, Node.js 22.23.3 et npm 10.9.9. Le premier build récupère Maven 3.9.11 et les dépendances depuis Maven Central et le registre npm. Sous Windows, utiliser PowerShell et `mvnw.cmd`. Sous Linux et macOS, utiliser un shell POSIX, `unzip` dans le `PATH` et `./mvnw`. Le Wrapper valide le SHA-256 de la distribution ZIP.
+- Pour Compose, installer Docker et Compose v2 ou ultérieur avec un moteur en mode conteneurs Linux. Les images fournissent Java et Node. Les données et documents résident dans des volumes dédiés.
+
+Le build natif Windows et les commandes de CI sous Linux ont été vérifiés, ainsi que l’installation Compose sur des volumes neufs. macOS est documenté, sans campagne de vérification locale. [Rapport final](docs/reports/FINAL_ACCEPTANCE_REPORT.md)
 
 ## 1. Docker Compose
 
@@ -19,7 +42,15 @@ Pour la démo, régler `STAGEENSA_MAIL_ENABLED=true` dans `.env`, puis lancer `d
 
 ## 2. JAR autonome
 
-Utiliser Java 25 et MySQL 26.10.0. Créer une base vierge avec `CREATE DATABASE stageensa CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;` et un compte dédié doté des droits sur ce schéma. Flyway applique les huit scripts au démarrage. Hibernate valide ensuite le schéma. Renseigner les variables dans l’environnement du processus ou copier `config/stageensa-local.properties.example` vers `config/stageensa-local.properties` puis charger ce fichier privé avec `--spring.config.additional-location=file:./config/stageensa-local.properties`.
+Utiliser Java 25 et MySQL 26.10.0. Pour une instance locale, créer la base et un compte dédié depuis une session d’administration MySQL. Remplacer `<mot-de-passe-local>` avant d’exécuter les commandes.
+
+```sql
+CREATE DATABASE stageensa CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'stageensa'@'localhost' IDENTIFIED BY '<mot-de-passe-local>';
+GRANT ALL PRIVILEGES ON stageensa.* TO 'stageensa'@'localhost';
+```
+
+Flyway applique treize migrations au démarrage. Hibernate valide ensuite le schéma. Renseigner les variables dans l’environnement du processus ou copier `config/stageensa-local.properties.example` vers `config/stageensa-local.properties`, renseigner les identifiants, puis charger ce fichier privé avec `--spring.config.additional-location=file:./config/stageensa-local.properties`. Pour charger le jeu fictif, exécuter le seed sur la base vierge avant ce premier démarrage.
 
 | Variable | Valeur attendue |
 |---|---|
@@ -40,9 +71,15 @@ Le `Message-ID` reste stable pour une même ligne d’outbox. Si le résultat de
 
 ```sh
 java -jar target/stageensa.jar
+# Variante avec un fichier de configuration local
+java -jar target/stageensa.jar --spring.config.additional-location=file:./config/stageensa-local.properties
 ```
 
+Avec le JAR de distribution, lancer `java -jar stageensa.jar` depuis son répertoire après avoir comparé son empreinte avec `stageensa.jar.sha256`.
+
 Le JAR inclut les fichiers React. La sonde `GET /actuator/health` communique l’état sans détail interne. Le profil `dev` sert OpenAPI sur `/v3/api-docs` et Swagger UI sur `/swagger-ui.html`.
+
+Pour utiliser un Mailpit local avec le JAR autonome, régler `STAGEENSA_MAIL_ENABLED=true`, `STAGEENSA_SMTP_HOST=127.0.0.1` et `STAGEENSA_SMTP_PORT=1025` dans l’environnement du JAR. L’interface de Mailpit utilise le port 8025 par défaut.
 
 ### Reprise d’une base v7
 
@@ -71,6 +108,7 @@ Installer Java 25 et Node 22 avec npm. Le Maven Wrapper télécharge Maven et le
 | Démarrer Vite dans un autre terminal | `npm.cmd --prefix frontend ci`, puis `npm.cmd --prefix frontend run dev` | `npm --prefix frontend ci`, puis `npm --prefix frontend run dev` |
 | Tests MySQL | `.\mvnw.cmd -Pmysql-integration verify` | `./mvnw -Pmysql-integration verify` |
 | Tests frontend | `npm.cmd --prefix frontend test` | `npm --prefix frontend test` |
+| Vérifications frontend | `npm.cmd --prefix frontend run typecheck`, `run lint`, `run build` | `npm --prefix frontend run typecheck`, `run lint`, `run build` |
 
 Le proxy Vite transmet `/api` au port 8080. Ajuster `STAGEENSA_VITE_BACKEND` et `SERVER_CONTEXT_PATH` si nécessaire. L’option `-Dfrontend.skip=true` sert au développement du backend et à Docker, qui fournit son propre `frontend/dist`.
 
@@ -78,13 +116,15 @@ Pour les tests MySQL, fournir une base vierge dédiée nommée `stageensa_test` 
 
 Le scénario navigateur `node scripts/verify-stageensa-ui.cjs` utilise quatre comptes fictifs, un PDF de test et la variable `STAGEENSA_RECETTE_URL`. Il écrit ses captures dans `output/playwright/recette` par défaut. Voir les variables du script et les données de recette dans le [scénario de démonstration](docs/DEMO_SCENARIO.md).
 
-Les résultats de livraison, les exigences académiques et les preuves de robustesse sont consignés dans le [rapport de recette finale](docs/reports/FINAL_ACCEPTANCE_REPORT.md). L’empreinte du JAR assemblé se vérifie avec `Get-FileHash target/stageensa.jar` sous Windows et `shasum -a 256 target/stageensa.jar` sous Linux ou macOS.
+Les résultats de livraison, les exigences académiques et les preuves de robustesse sont consignés dans le [rapport de recette finale](docs/reports/FINAL_ACCEPTANCE_REPORT.md). Vérifier l’empreinte du JAR assemblé avec `Get-FileHash target/stageensa.jar` sous Windows, `sha256sum target/stageensa.jar` sous Linux ou `shasum -a 256 target/stageensa.jar` sous macOS.
+
+La [CI GitHub Actions](.github/workflows/ci.yml) utilise un service MySQL éphémère et des identifiants de test dédiés. Elle exécute le Maven Wrapper avec le profil `mysql-integration`, puis TypeScript, ESLint, Vitest et Vite.
 
 ## 4. Données de démonstration reproductibles
 
 Le jeu de la Phase 8.0 couvre IID et GI, une année active et une année archivée. Les identifiants fictifs et les parcours figurent dans [DEMO_ACCOUNTS.md](DEMO_ACCOUNTS.md). Les états sont construits par les services métier, à partir d’un calendrier fixé au 26 décembre 2026. Les tâches planifiées reprennent au démarrage normal de l’application et traitent les échéances selon l’horloge réelle.
 
-Utiliser un JDK 25 et un JAR construit depuis les sources. Créer un schéma vierge nommé `stageensa_demo` et préparer un répertoire documentaire neuf. Le lanceur accepte aussi `stageensa_dev` sur `127.0.0.1:3306` pour une réinitialisation locale explicitement autorisée. Il vérifie le schéma, l’UUID du serveur et le stockage avant de lancer Flyway. Il refuse un schéma ou un dossier déjà peuplé et ne supprime aucun fichier ni aucune base. Le seed ne fait partie ni du JAR livré ni du démarrage normal.
+Utiliser un JDK 25 et un JAR StageENSA. Créer un schéma vierge nommé `stageensa_demo` et préparer un répertoire documentaire neuf. Le lanceur vérifie le schéma, l’UUID du serveur et le stockage avant de lancer Flyway. Il refuse un schéma ou un dossier déjà peuplé. Le seed s’exécute explicitement depuis les sources avec le JAR de distribution ou le JAR assemblé localement.
 
 | Variable du seed | Valeur pour une exécution locale |
 |---|---|
@@ -104,7 +144,7 @@ Le premier mode applique les migrations, crée le jeu fictif, génère les PDF e
 
 Le candidat 8.3 applique treize migrations. Sur un schéma vierge, lancer le seed avant le premier démarrage de l’application. Le vérificateur contrôle notamment 305 fichiers PDF et 23 PDF en base.
 
-Pour démarrer l’application, utiliser le même schéma et le même dossier documentaire avec les variables du JAR autonome. Garder `STAGEENSA_MAIL_ENABLED=false` et `STAGEENSA_BOOTSTRAP_ENABLED=false`. Dans la base locale réinitialisée, le dossier actif est `stageensa-uploads/`. Le contrôle navigateur des quatre rôles se lance avec `node scripts/demo/check-dashboards.cjs`, après installation des dépendances frontend. Renseigner `STAGEENSA_RECETTE_URL=http://127.0.0.1:8080/` et, si nécessaire, `BROWSER_EXECUTABLE` avec le chemin vers Chrome ou Edge.
+Pour démarrer l’application, utiliser le même schéma et le même dossier documentaire avec les variables du JAR autonome. Garder `STAGEENSA_MAIL_ENABLED=false` et `STAGEENSA_BOOTSTRAP_ENABLED=false`. Le contrôle navigateur des quatre rôles se lance avec `node scripts/demo/check-dashboards.cjs`, après installation des dépendances frontend. Renseigner `STAGEENSA_RECETTE_URL=http://127.0.0.1:8080/` et, si nécessaire, `BROWSER_EXECUTABLE` avec le chemin vers Chrome ou Edge.
 
 ### Avec Docker Compose
 
@@ -115,14 +155,34 @@ docker compose -p stageensa-demo --env-file private/demo-compose.env up -d --wai
 docker compose -p stageensa-demo --env-file private/demo-compose.env create --build app
 ```
 
-Préparer un second fichier privé `private/demo-seed.env` avec les cinq variables du seed, l’URL `jdbc:mysql://mysql:3306/stageensa_demo` et `STAGEENSA_DEMO_DOCUMENTS=/var/lib/stageensa/documents`. Obtenir l’UUID avec `docker compose -p stageensa-demo --env-file private/demo-compose.env exec mysql mysql -u <compte-dédié> -p -N -e "SELECT @@server_uuid"`. Utiliser le JAR de la même version que l’image `app`.
+Préparer un second fichier privé `private/demo-seed.env` avec les cinq variables du seed, l’URL `jdbc:mysql://mysql:3306/stageensa_demo` et `STAGEENSA_DEMO_DOCUMENTS=/var/lib/stageensa/documents`. Obtenir l’UUID avec la commande suivante. Le seed extrait le JAR de l’application Compose, ce qui permet d’utiliser une installation où Java et Maven sont fournis par Docker.
 
-Exemple PowerShell depuis la racine du dépôt.
+```sh
+docker compose -p stageensa-demo --env-file private/demo-compose.env exec mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE" -N -e "SELECT @@server_uuid"'
+```
+
+Depuis la racine du dépôt sous PowerShell.
 
 ```powershell
 $demoApp = docker compose -p stageensa-demo --env-file private/demo-compose.env ps -a -q app
-docker run --rm --network stageensa-demo_private --user 10001:10001 --volumes-from $demoApp --env-file private/demo-seed.env --mount "type=bind,src=$($PWD.Path),dst=/work,readonly" -w /work eclipse-temurin:25-jdk java scripts/demo/Launch.java target/stageensa.jar --charger-donnees-fictives
-docker compose -p stageensa-demo --env-file private/demo-compose.env up -d --wait app
+docker cp "${demoApp}:/app/stageensa.jar" private/demo-compose.jar
+$seedImage = 'maven:3.9.11-eclipse-temurin-25@sha256:407c4423cec0cf2981055bc2c6c0dc211d9605b6669279b95997f2d1c7e91e2c'
+docker run --rm --network stageensa-demo_private --user 10001:10001 --volumes-from $demoApp --env-file private/demo-seed.env --mount "type=bind,src=$($PWD.Path),dst=/work,readonly" -w /work --entrypoint java $seedImage scripts/demo/Launch.java private/demo-compose.jar --charger-donnees-fictives
+```
+
+Sous Linux et macOS avec un shell POSIX.
+
+```sh
+demo_app=$(docker compose -p stageensa-demo --env-file private/demo-compose.env ps -a -q app)
+docker cp "$demo_app:/app/stageensa.jar" private/demo-compose.jar
+seed_image=maven:3.9.11-eclipse-temurin-25@sha256:407c4423cec0cf2981055bc2c6c0dc211d9605b6669279b95997f2d1c7e91e2c
+docker run --rm --network stageensa-demo_private --user 10001:10001 --volumes-from "$demo_app" --env-file private/demo-seed.env --mount "type=bind,src=$PWD,dst=/work,readonly" -w /work --entrypoint java "$seed_image" scripts/demo/Launch.java private/demo-compose.jar --charger-donnees-fictives
+```
+
+Une fois le seed terminé, démarrer le projet et ouvrir l’adresse HTTP définie dans son fichier d’environnement. Pour activer Mailpit, régler `STAGEENSA_MAIL_ENABLED=true` pour ce seul jeu fictif.
+
+```sh
+docker compose -p stageensa-demo --env-file private/demo-compose.env --profile demo up -d --no-build --wait
 ```
 
 ## Administration locale des filières et des coordinateurs
@@ -155,3 +215,26 @@ Le seed peut être rejoué sur un schéma isolé `stageensa_demo_<suffixe>`. Le 
 L’entreprise peut replanifier ou annuler un entretien, puis constater sa réalisation ou une absence après l’heure prévue. La convention validée peut être approuvée par ses trois parties sur le même PDF, ou suivre le circuit de dépôt signé manuellement. Les tableaux de bord coordinateur proposent des filtres par année et type de stage. Les exports CSV conservent leur filtre par année.
 
 Avant le déploiement sur une base existante, vérifier V8 à V12 sur une copie, les empreintes documentaires et la restauration. Une sauvegarde et l’autorisation du propriétaire sont nécessaires pour migrer `stageensa_dev`.
+
+## Résultats de recette et limites
+
+La référence 8.3 `4f03ff5` a validé **84 exigences originales, six extensions et neuf essais de charge**. La recette couvre les quatre rôles, Playwright, MySQL, les exports, les PDF et les notifications. Le GO concerne la recette technique et fonctionnelle. L’évaluation académique relève de l’ENSA Khouribga. [Traçabilité](docs/design/REQUIREMENTS_TRACEABILITY.md) · [Rapport final](docs/reports/FINAL_ACCEPTANCE_REPORT.md)
+
+Les archives JAR native et Docker de la phase 8.3 ont des SHA-256 différents. Les **347 entrées applicatives et de dépendances comparées** sont identiques.
+
+- Une remise SMTP peut être répétée lorsque le relais accepte le message et que son acquittement se perd. Ce risque résiduel a été accepté pour la livraison lors de la recette 8.3.
+- L’approbation électronique interne conserve le consentement et l’empreinte du PDF dans StageENSA. Elle est non certifiée.
+- Les modèles de convention et de procès-verbal restent provisoires.
+
+## Captures du jeu fictif
+
+| Parcours | Captures |
+|---|---|
+| Accès et candidature | [Connexion](docs/screenshots/v1.0.0/connexion.png) · [Espace étudiant](docs/screenshots/v1.0.0/espace-etudiant.png) · [Catalogue des offres](docs/screenshots/v1.0.0/catalogue.png) |
+| Recrutement et coordination | [Espace entreprise](docs/screenshots/v1.0.0/espace-entreprise.png) · [Entretiens](docs/screenshots/v1.0.0/gestion-entretiens.png) · [Autorisations par filière](docs/screenshots/v1.0.0/autorisations-par-filiere.png) · [Validation des étudiants](docs/screenshots/v1.0.0/validation-etudiants.png) |
+| Encadrement et pilotage | [Espace enseignant](docs/screenshots/v1.0.0/espace-enseignant.png) · [Tableau de bord coordinateur](docs/screenshots/v1.0.0/tableau-coordinateur.png) |
+| Documents et résultats | [Approbation électronique interne](docs/screenshots/v1.0.0/signature-electronique.png) · [Convention PDF](docs/screenshots/v1.0.0/convention-pdf.png) · [Soutenance](docs/screenshots/v1.0.0/soutenance-et-pv.png) · [Procès-verbal](docs/screenshots/v1.0.0/proces-verbal.png) |
+
+## Auteurs
+
+Projet académique de l’ENSA Khouribga. L’historique Git attribue les contributions enregistrées à Yassine. [Dépôt StageENSA](https://github.com/YSN-B13/StageENSA)

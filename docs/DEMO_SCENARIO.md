@@ -1,6 +1,6 @@
 # Démonstration StageENSA
 
-Prévoir 10 à 15 minutes. Avec la configuration Compose par défaut, ouvrir [StageENSA Démonstration](http://localhost:8080/). Utiliser une copie isolée du jeu fictif et son répertoire PDF correspondant. Distribuer les identifiants des quatre comptes de présentation par un canal privé.
+Prévoir 10 à 15 minutes. Avec la configuration Compose par défaut, ouvrir [StageENSA Démonstration](http://localhost:8080/). Utiliser une copie isolée du jeu fictif et son répertoire PDF correspondant. Préparer un compte fictif pour chacun des quatre rôles.
 
 Avant la présentation, vérifier la sonde de santé, les quatre connexions et l’accès au répertoire des PDF. Si la présentation inclut les notifications par e-mail, démarrer le profil Compose `demo` avec les envois activés vers Mailpit.
 
@@ -16,27 +16,16 @@ Pour montrer le recrutement par filière, soumettre une offre IID et GI avec une
 | 2 min | Entreprise | Parcourir les offres et candidatures reçues. Montrer le suivi d’un entretien et la convention de stage. |
 | 2 min | Coordinateur | Ouvrir le journal des décisions et la liste des conventions. Montrer le numéro, le tuteur et l’affectation. |
 | 2 min | Enseignant | Ouvrir un stage encadré, télécharger le rapport et afficher ses commentaires. |
-| 2 min | Étudiant | Ouvrir un stage d’été terminé puis une soutenance PFE avec ses résultats. Télécharger les deux versions du PV. |
+| 2 min | Étudiant | Ouvrir un stage d’été terminé puis une soutenance PFE avec ses résultats. Télécharger le PV validé. |
 | 2 min | Coordinateur | Choisir une année dans les indicateurs, exporter les soutenances en CSV et consulter l’année archivée. Montrer le refus d’une modification liée à cette année. |
 
 ## Reproduction
 
-Le parcours PFE présente un PV initial à **14,40/20** et un PV révisé à **14,80/20**. La restauration autonome a vérifié ces notes et les empreintes des 173 PDF de l’instantané fictif. [Preuves de migration](reports/ARCHITECTURE_MIGRATION_REPORT.md)
+1. Préparer un schéma vierge et un dossier documentaire vide, ou un projet Compose avec des volumes dédiés. Charger le [jeu fictif](../README.md#4-données-de-démonstration-reproductibles) avant de démarrer l’application.
+2. Exécuter le vérificateur du seed. Il contrôle 40 étudiants, 15 entreprises, 40 offres, 100 candidatures et 328 PDF fictifs. Le jeu couvre les filières IID et GI et contient une année archivée.
+3. Ouvrir la sonde de santé puis se connecter avec les [comptes fictifs](../DEMO_ACCOUNTS.md). Vérifier un rapport, une convention signée, le téléchargement d’un PV et les trois exports CSV. Les dates du jeu sont construites à partir d’un calendrier de référence. Les tâches planifiées traitent les échéances selon l’horloge réelle.
+4. Utiliser le profil Compose `demo` et [Mailpit](http://127.0.0.1:8025/) si la démonstration couvre les e-mails. Préparer des copies distinctes pour rejouer les décisions irréversibles de la démonstration.
 
-Pour un jeu neuf, créer un schéma dédié et le laisser installer par Flyway selon le [README](../README.md). Provisionner le coordinateur initial sur la filière de démonstration. Le script `scripts/seed-recruitment-demo.ps1` accepte l’URL locale à la racine de Tomcat ou sous `/stageensa`. Exécuter la commande PowerShell avec un PDF fictif local.
-
-```powershell
-.\scripts\seed-recruitment-demo.ps1 -BaseUrl 'http://127.0.0.1:8080/' `
-    -CoordinatorEmail 'coordinateur@example.test' `
-    -CoordinatorPassword (Read-Host 'Mot de passe du coordinateur' -AsSecureString) `
-    -DemoPassword (Read-Host 'Mot de passe des comptes fictifs' -AsSecureString) `
-    -Batch 'demo100' -PdfPath '.\recette-fictive.pdf'
-```
-
-Remplacer l’adresse de l’exemple par celle du coordinateur provisionné et le chemin du PDF par le fichier de test choisi. Mailpit affiche les notifications de démonstration sur [sa boîte locale](http://localhost:8025/).
-
-Pour reproduire l’état avancé des conventions, rapports et PV, restaurer un instantané de la base fictive et son répertoire de documents sur une instance de démonstration isolée. Les deux copies doivent être prises au même point de recette. Vérifier le compte connecté, une convention signée, un rapport, les versions de PV et les exports avant la présentation. Conserver les identifiants MySQL, les mots de passe de démonstration et l’instantané hors Git.
-
-Arrêter les écritures avant d’exporter le SQL et de copier les PDF. Suivre la [procédure de sauvegarde et de restauration](../README.md#reprise-dune-base-v7). Une sauvegarde autonome contient déjà l’historique Flyway. Pour un instantané antérieur à Flyway au schéma v7, utiliser la commande de comparaison et de baseline sur la copie avant le premier démarrage du JAR.
+Les versions de PV à **14,40/20** et **14,80/20** proviennent de l’instantané de recette historique. Les résultats présents dans une installation neuve sont ceux du seed. [Preuves de migration](reports/ARCHITECTURE_MIGRATION_REPORT.md)
 
 Les PDF institutionnels officiels restent à obtenir. Les documents générés portent la mention de modèle provisoire.
