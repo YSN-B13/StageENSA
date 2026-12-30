@@ -15,6 +15,7 @@ import java.time.Instant;
 public class NotificationOutbox {
 
     public enum StatutOutbox { EN_ATTENTE, ENVOYEE, ECHEC }
+    private static final String UNCERTAIN_DELIVERY = "SMTP_RESULTAT_INCERTAIN";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -65,7 +66,16 @@ public class NotificationOutbox {
     public StatutOutbox getStatut() { return statut; }
     public void setStatut(StatutOutbox statut) { this.statut = statut; }
     public int getTentatives() { return tentatives; }
-    public void setTentatives(int tentatives) { this.tentatives = tentatives; }
-    public void setLastError(String lastError) { this.lastError = lastError; }
+    public Instant getCreatedAt() { return createdAt; }
+
+    void recordSendFailure(String error, boolean uncertain) {
+        tentatives++;
+        // Conserver la trace d'une remise potentielle, même après une erreur ultérieure ou une reprise.
+        if (uncertain || UNCERTAIN_DELIVERY.equals(lastError)) {
+            lastError = UNCERTAIN_DELIVERY;
+        } else {
+            lastError = error;
+        }
+    }
     public void setSentAt(Instant sentAt) { this.sentAt = sentAt; }
 }

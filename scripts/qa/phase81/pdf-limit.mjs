@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, rename, writeFile } from 'node:fs/promises'
 import { origin, password, Session } from './http-check.mjs'
 
-assert.ok(['http://127.0.0.1:38082', 'http://127.0.0.1:38084'].includes(origin), 'Utiliser un environnement isolé de recette')
+assert.ok(['http://127.0.0.1:38082', 'http://127.0.0.1:38084', 'http://127.0.0.1:38086'].includes(origin),
+  'Utiliser un environnement isolé de recette')
+const clock = process.env.STAGEENSA_QA_CLOCK
+assert.ok(!clock || (origin === 'http://127.0.0.1:38086'
+  && /[\\/]private[\\/]phase83[\\/]workflow-clock\.txt$/.test(clock)))
+async function moveClock(value) {
+  await writeFile(clock + '.tmp', new Date(value).toISOString())
+  await rename(clock + '.tmp', clock)
+}
+const now = clock ? Date.parse('2026-12-29T10:00:00Z') : Date.now()
+if (clock) await moveClock(now)
 const company = new Session()
 const coordinator = new Session()
 const student = new Session()
@@ -32,8 +42,9 @@ const year = years.find(value => value.active)
 const marker = process.env.STAGEENSA_QA_RUN ?? 'seuil'
 assert.match(marker, /^[a-z0-9]{1,8}$/)
 const email = 'recette.' + marker + '.pfe@example.test'
-await post(student, '/auth/register/student', { email, password, nom: 'Aït Moussa', prenom: 'Sara',
+const registration = await post(student, '/auth/register/student', { email, password, nom: 'Aït Moussa', prenom: 'Sara',
   numeroEtudiant: 'REC-SEUIL-PFE81-' + marker, filiereId: iid, anneeUniversitaireId: year.id, anneeEtude: 5 }, 201)
+await post(coordinator, '/accounts/students/' + registration.id + '/approve', undefined, 204)
 assert.equal((await student.login(email)).status, 200)
 
 const dates = { dateDebut: '2027-02-01', dateFin: '2027-06-01' }
@@ -50,8 +61,12 @@ application.set('lettreMotivation', new Blob([file], { type: 'application/pdf' }
 const candidate = await post(student, '/applications', application, 201)
 const route = '/applications/' + candidate.id
 await post(company, route + '/review')
-await post(company, route + '/interview', { dateHeure: new Date(Date.now() + 3_600_000).toISOString(),
+const meetingAt = (clock ? now : Date.now()) + 6500
+const planned = await post(company, route + '/interview', { dateHeure: new Date(meetingAt).toISOString(),
   modalite: 'PRESENTIEL', lieuOuLien: 'Site Agadir' })
+if (clock) await moveClock(meetingAt + 1000)
+else await new Promise(resolve => setTimeout(resolve, Math.max(0, meetingAt - Date.now() + 250)))
+await post(company, route + '/interview/complete', { revision: planned.entretien.revision })
 await post(company, route + '/accept')
 const { conventionId: id } = await post(student, route + '/confirm')
 

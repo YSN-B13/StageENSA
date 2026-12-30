@@ -7,7 +7,7 @@ const require = createRequire(new URL('../../../frontend/package.json', import.m
 const { chromium } = require('playwright')
 const output = process.env.STAGEENSA_QA_BROWSER_OUTPUT
 const timeFile = process.env.STAGEENSA_QA_CLOCK
-assert.ok(timeFile && output && /[\\/]private[\\/]phase811-[^\\/]+[\\/]workflow-clock\.txt$/.test(timeFile))
+assert.ok(timeFile && output && /[\\/]private[\\/](phase811-[^\\/]+|phase83)[\\/]workflow-clock\.txt$/.test(timeFile))
 const passphrase = 'StageENSA-Fictif-2027!'
 const marker = process.env.STAGEENSA_QA_RUN ?? 'parcours'
 assert.match(marker, /^[a-z0-9]{1,12}$/)
@@ -51,10 +51,10 @@ async function get(page, path) {
   return reply.json()
 }
 
-async function clickFor(page, label, path, code, method = 'POST') {
+async function clickFor(page, label, path, code, method = 'POST', scope = page) {
   const pending = page.waitForResponse(res => new URL(res.url()).pathname === '/api/v1' + path &&
     res.request().method() === method, { timeout: 15000 })
-  await action(page, label).click()
+  await action(scope, label).click()
   const response = await pending
   assert.equal(response.status(), code, `${path}: ${await response.text()}`)
   return response.json().catch(() => null)
@@ -68,7 +68,7 @@ async function login(page, email) {
   await page.waitForURL('**/#accueil')
 }
 
-async function student(scenario, tracks) {
+async function student(scenario, tracks, coordinator) {
   const page = await pageFor(scenario.track)
   await view(page, 'inscription-etudiant')
   const email = `parcours.${marker}.${scenario.track.toLowerCase()}@example.test`
@@ -80,13 +80,26 @@ async function student(scenario, tracks) {
   await page.locator('select[name="filiereId"]').selectOption(String(tracks[scenario.track]))
   await page.locator('select[name="anneeUniversitaireId"]').selectOption({label:'2026-2027'})
   await page.locator('select[name="anneeEtude"]').selectOption(scenario.type === 'PFE' ? '5' : '4')
-  await clickFor(page, 'Créer mon compte', '/auth/register/student', 201)
+  const { id } = await clickFor(page, 'Créer mon compte', '/auth/register/student', 201)
   await login(page, email)
+  await view(coordinator, 'etudiants')
+  const row = coordinator.getByRole('row').filter({ hasText: email })
+  for (let index = 0; index < 10; index++) {
+    await coordinator.getByRole('region', { name: 'Liste des comptes' }).getByRole('table').waitFor()
+    if (await row.isVisible()) break
+    const next = coordinator.getByRole('button', { name: /suivant/i })
+    if (!await next.count() || !await next.isEnabled()) break
+    const nextPage = coordinator.waitForResponse(response => response.url().includes('/api/v1/accounts/students?page='))
+    await next.click()
+    await nextPage
+  }
+  await clickFor(coordinator, 'Valider le dossier', '/accounts/students/' + id + '/approve', 204, 'POST', row)
+  await page.reload()
   return page
 }
 
 async function startScenario(scenario, company, coordinator, tracks) {
-  const candidate = await student(scenario, tracks)
+  const candidate = await student(scenario, tracks, coordinator)
   await view(company, 'offres/nouvelle')
   const title = `Traçabilité des mesures ${scenario.track} · ${marker}`
   for (const [label, value] of Object.entries({
@@ -112,6 +125,14 @@ async function startScenario(scenario, company, coordinator, tracks) {
   await company.getByLabel('Date et heure au Maroc').fill('2027-01-04T10:00')
   await company.getByLabel('Lieu ou lien de visioconférence HTTPS').fill('Site Agadir')
   await clickFor(company, 'Planifier', app + '/interview', 200)
+  await action(company, 'Annuler le rendez-vous').waitFor()
+  assert.equal(await action(company, 'Accepter').count(), 0)
+  if (scenario.type === 'PFE') {
+    await clickFor(company, 'Annuler le rendez-vous', app + '/interview/cancel', 200)
+    await action(company, 'Replanifier l’entretien').click()
+    await company.getByLabel('Date et heure au Maroc').fill('2027-01-04T11:00')
+    await clickFor(company, 'Enregistrer le rendez-vous', app + '/interview/reschedule', 200)
+  }
   console.log(JSON.stringify({ track:scenario.track, offer:offer.id, application:application.id }))
   return { ...scenario, candidate, company, coordinator, application:application.id }
 }
@@ -120,6 +141,7 @@ async function sign(scenario) {
   const {candidate, company, coordinator, application} = scenario
   const app = '/applications/' + application
   await view(company, 'candidatures/' + application)
+  await clickFor(company, 'Confirmer la réalisation', app + '/interview/complete', 200)
   await clickFor(company, 'Accepter', app + '/accept', 200)
   await view(candidate, 'candidatures/' + application)
   await action(candidate, 'Confirmer le stage').click()
@@ -143,12 +165,38 @@ async function sign(scenario) {
   await coordinator.getByLabel('Encadrant pédagogique').selectOption(String(supervisor.enseignantId))
   await clickFor(coordinator, 'Affecter l’encadrant', '/internships/' + conventionId + '/supervisor', 200)
   await view(candidate, route)
-  await candidate.getByLabel('Convention signée (PDF)').setInputFiles(file)
-  await clickFor(candidate, 'Déposer le document signé', path + '/signed-document', 200)
-  await view(coordinator, route)
-  const signed = await clickFor(coordinator, 'Enregistrer la signature', path + '/sign', 200)
-  assert.equal(signed.statut, 'SIGNEE')
-  console.log(JSON.stringify({ track:scenario.track, convention:conventionId, statut:signed.statut }))
+  if (scenario.type === 'PFE') {
+    for (const [index, signer] of [candidate, company, coordinator].entries()) {
+      await view(signer, route)
+      const original = signer.context().waitForEvent('response', {
+        predicate: response => response.url().endsWith(path + '/approval-versions/1/pdf'),
+      })
+      await signer.getByRole('link', { name: 'Consulter le PDF de la version 1' }).click()
+      assert.equal((await original).status(), 200)
+      await signer.getByRole('checkbox', { name: /je consens à approuver/ }).check()
+      const proof = await clickFor(signer, 'Signer la convention', path + '/approvals', 200)
+      assert.equal(proof.approbations.length, index + 1)
+    }
+    await view(candidate, route)
+    await candidate.getByText('Version 1 · 3/3 approbations').waitFor()
+    await candidate.getByText('Versions et preuves d’approbation').click()
+    for (const role of ['ETUDIANT', 'ENTREPRISE', 'COORDINATEUR']) {
+      await candidate.getByRole('listitem').filter({ hasText: new RegExp('· ' + role + ' ·') }).last().waitFor()
+    }
+    const pending = candidate.waitForEvent('download')
+    await candidate.getByRole('link', { name: 'Télécharger le PDF approuvé' }).click()
+    const pdf = await pending
+    assert.match(pdf.suggestedFilename(), /\.pdf$/i)
+    await pdf.saveAs(output + '/pfe-gi-convention-approuvee.pdf')
+    await candidate.screenshot({path:output + '/pfe-gi-trois-approbations.png',fullPage:true})
+  } else {
+    await candidate.getByLabel('Convention signée (PDF)').setInputFiles(file)
+    await clickFor(candidate, 'Déposer le document signé', path + '/signed-document', 200)
+    await view(coordinator, route)
+    await clickFor(coordinator, 'Enregistrer le document signé manuellement', path + '/sign', 200)
+  }
+  assert.equal((await get(candidate, path)).statut, 'SIGNEE')
+  console.log(JSON.stringify({ track:scenario.track, convention:conventionId, statut:'SIGNEE' }))
   return { ...scenario, conventionId, route, supervisor, teachers, directory }
 }
 
@@ -192,7 +240,12 @@ async function schedule(scenario) {
   await view(coordinator, route)
   const room = (await get(coordinator, '/rooms')).find(item => item.disponible)
   const ids = [supervisor.enseignantId, ...teachers.filter(t => t.id !== supervisor.enseignantId).map(t => t.id)].slice(0, 3)
-  await coordinator.getByLabel('Date et heure dans le fuseau de votre appareil').fill('2027-06-10T10:00')
+  const timetable = await get(coordinator, '/defenses?size=100')
+  const used = new Set((timetable.contenu ?? timetable.content).map(item => item.dateHeureDebut.slice(0,16)))
+  const slot = ['10','11','12','13','14','15'].map(hour => '2027-06-10T' + hour + ':00')
+    .find(candidate => !used.has(candidate))
+  assert.ok(slot, 'Tous les créneaux de la journée fictive sont occupés')
+  await coordinator.getByLabel('Date et heure dans le fuseau de votre appareil').fill(slot)
   await coordinator.locator('select[name="salle"]').selectOption(String(room.id))
   for (const [index, id] of ids.entries()) await coordinator.getByLabel('Enseignant ' + (index + 1)).selectOption(String(id))
   const defense = await clickFor(coordinator, 'Planifier', '/defenses', 201)
@@ -246,7 +299,7 @@ try {
   await moveTime('2027-06-02T12:00:00Z')
   await studentEvaluation(pfeSigned)
   const defense = await schedule(pfeSigned)
-  await moveTime('2027-06-10T12:00:00Z')
+  await moveTime('2027-06-10T17:00:00Z')
   await grades(defense)
   await moveTime('2027-07-02T12:00:00Z')
   await studentEvaluation(summerSigned)

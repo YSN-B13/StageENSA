@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { Session, origin } from '../phase81/http-check.mjs'
 
-assert.equal(origin, 'http://127.0.0.1:38091')
+assert.ok(['http://127.0.0.1:38084', 'http://127.0.0.1:38091', 'http://127.0.0.1:38097'].includes(origin))
 const student = new Session(), company = new Session(), iid = new Session()
 const gi = new Session(), teacher = new Session()
 for (const [session, who] of [[student,'etudiant.12'],[company,'entreprise.08'],[iid,'coord.iid'],[gi,'coord.gi'],[teacher,'enseignant.01']]) {

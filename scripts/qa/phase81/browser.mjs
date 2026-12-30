@@ -137,7 +137,7 @@ async function inspectDossiers() {
 }
 
 async function publishSharedOffer() {
-  assert.equal(origin, 'http://127.0.0.1:38082')
+  assert.ok(['http://127.0.0.1:38082', 'http://127.0.0.1:38097'].includes(origin))
   const owner = await browser.newPage()
   const iid = await browser.newPage()
   const gi = await browser.newPage()
@@ -189,10 +189,11 @@ async function publishSharedOffer() {
     await iid.getByText('Publiée',{exact:true}).waitFor()
     const refused = gi.waitForResponse(response => response.url() === route + '/reject')
     await gi.getByRole('button',{name:'Confirmer le refus'}).click()
-    const conflict = await refused
-    assert.equal(conflict.status(),409)
-    await gi.getByText((await conflict.json()).message,{exact:true}).first().waitFor()
-    await gi.screenshot({path:output + '/offre-commune-decision-tardive.png',fullPage:true})
+    const rejection = await refused
+    assert.equal(rejection.status(),200)
+    const giId = tracks.find(track => track.code === 'GI').id
+    assert.ok((await rejection.json()).publications.some(item => item.filiereId === giId && item.statut === 'REFUSEE'))
+    await gi.screenshot({path:output + '/offre-commune-refusee-gi.png',fullPage:true})
 
     for (const identity of ['etudiant.07','etudiant.27']) {
       const reader = await browser.newPage()
@@ -204,7 +205,15 @@ async function publishSharedOffer() {
         await reader.getByLabel('Type de stage').selectOption('STAGE_ETE')
         await reader.locator('select[name="competenceId"]').selectOption(skill)
         await reader.locator('select[name="entrepriseId"]').selectOption(String(entrepriseId))
+        const matching = reader.waitForResponse(response => response.url().startsWith(origin + '/api/v1/offers?')
+          && new URL(response.url()).searchParams.get('q') === title)
         await reader.getByRole('button',{name:'Filtrer les offres'}).click()
+        assert.equal((await matching).status(),200)
+        if (identity === 'etudiant.27') {
+          assert.equal((await reader.request.get(route)).status(),404)
+          assert.equal(await reader.getByRole('link',{name:title,exact:true}).count(),0)
+          continue
+        }
         await reader.getByRole('link',{name:title,exact:true}).click()
         await reader.getByRole('heading',{name:title}).waitFor()
         await reader.getByRole('link',{name:'Postuler',exact:true}).waitFor()
@@ -218,7 +227,7 @@ async function publishSharedOffer() {
         assert.ok(firstOffer && secondOffer && firstOffer.id !== secondOffer.id)
       } finally { await reader.close() }
     }
-    console.log('PASS publication navigateur de l’offre commune, conflit HTTP 409 affiché, lecture des deux filières')
+    console.log('PASS offre commune approuvée en IID, refusée en GI, filtres combinés et pagination')
   } finally {
     await owner.close()
     await iid.close()
@@ -227,7 +236,7 @@ async function publishSharedOffer() {
 }
 
 async function archiveYear() {
-  assert.ok(['http://127.0.0.1:38081', 'http://127.0.0.1:38082'].includes(origin))
+  assert.ok(['http://127.0.0.1:38081', 'http://127.0.0.1:38082', 'http://127.0.0.1:38084'].includes(origin))
   for (const loginName of ['coord.gi','coord.iid']) {
     const page = await browser.newPage()
     try {
@@ -249,6 +258,55 @@ async function archiveYear() {
     } finally { await page.close() }
   }
   console.log('PASS clôture navigateur réservée à IID, lecture seule affichée')
+}
+
+async function registerCompany() {
+  assert.equal(origin, 'http://127.0.0.1:38097')
+  const marker = process.env.STAGEENSA_QA_RUN ?? 'phase83'
+  assert.match(marker, /^[a-z0-9]{1,12}$/)
+  const email = 'recrutement.ui.' + marker + '@example.test'
+  const company = await browser.newPage()
+  try {
+    await company.goto(origin + '/#inscription-entreprise')
+    for (const [label, value] of Object.entries({
+      'Adresse e-mail':email, 'Mot de passe':password, 'Nom':'Alaoui', 'Prénom':'Nour',
+      'Raison sociale':'Bureau de mesures '+marker, 'Secteur':'Ingénierie',
+      'Ville':'Agadir', 'Nom du responsable':'Nour Alaoui',
+    })) await company.getByLabel(label,{exact:true}).fill(value)
+    const tracks = await (await company.request.get(origin + '/api/v1/referentials/filieres')).json()
+    await company.getByLabel('Filières de recrutement').selectOption(
+      tracks.filter(track => ['IID','GI'].includes(track.code)).map(track => String(track.id)))
+    const registered = company.waitForResponse(response => response.url().endsWith('/auth/register/company'))
+    await company.getByRole('button',{name:'Créer mon compte'}).click()
+    const created = await registered
+    assert.equal(created.status(),201)
+    const {entrepriseId} = await created.json()
+    await login(company,email)
+    for (const [identity, decision] of [['coord.iid','approve'],['coord.gi','reject']]) {
+      const page = await browser.newPage()
+      try {
+        await login(page,identity)
+        await page.goto(origin + '/#entreprises')
+        await page.getByLabel('Statut de validation').selectOption('EN_ATTENTE')
+        const row = page.getByRole('row').filter({hasText:email})
+        const completed = page.waitForResponse(response => response.url().endsWith('/accounts/companies/'+entrepriseId+'/'+decision))
+        if (decision === 'approve') await row.getByRole('button',{name:'Valider',exact:true}).click()
+        else {
+          await row.getByRole('button',{name:'Refuser',exact:true}).click()
+          await page.getByLabel('Motif du refus').fill('Pièces GI à compléter.')
+          await page.getByRole('button',{name:'Confirmer le refus'}).click()
+        }
+        assert.equal((await completed).status(),200)
+      } finally { await page.close() }
+    }
+    await company.reload()
+    const response = await company.request.get(origin + '/api/v1/profile/me/recruitment')
+    assert.equal(response.status(),200)
+    const results = await response.json()
+    assert.deepEqual(Object.fromEntries(results.map(item=>[item.code,item.statut])),{IID:'VALIDEE',GI:'REFUSEE'})
+    await company.screenshot({path:output + '/entreprise-decisions-iid-gi.png',fullPage:true})
+    console.log(JSON.stringify({pass:true,entrepriseId,decisions:results.map(({code,statut})=>[code,statut])}))
+  } finally { await company.close() }
 }
 
 async function checkLayouts() {
@@ -292,6 +350,7 @@ async function checkLayouts() {
 try {
   if (process.env.STAGEENSA_QA_BROWSER_DETAILS === 'oui') await inspectDossiers()
   else if (process.env.STAGEENSA_QA_BROWSER_DETAILS === 'publication') await publishSharedOffer()
+  else if (process.env.STAGEENSA_QA_BROWSER_DETAILS === 'company') await registerCompany()
   else if (process.env.STAGEENSA_QA_BROWSER_DETAILS === 'archive') await archiveYear()
   else if (process.env.STAGEENSA_QA_BROWSER_DETAILS === 'convocation') await checkConvocation()
   else await checkLayouts()

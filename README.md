@@ -32,6 +32,11 @@ Utiliser Java 25 et MySQL 26.10.0. Créer une base vierge avec `CREATE DATABASE 
 | `STAGEENSA_SMTP_HOST`, `STAGEENSA_SMTP_PORT` | Serveur SMTP et port. Activer l’envoi avec `STAGEENSA_MAIL_ENABLED=true`. |
 | `STAGEENSA_SMTP_USERNAME`, `STAGEENSA_SMTP_PASSWORD` | Identifiants SMTP si requis. |
 | `STAGEENSA_SMTP_AUTH`, `STAGEENSA_SMTP_STARTTLS` | Activer l’authentification et STARTTLS si le serveur le demande. |
+| `STAGEENSA_SMTP_CONNECTION_TIMEOUT_MS`, `STAGEENSA_SMTP_READ_TIMEOUT_MS`, `STAGEENSA_SMTP_WRITE_TIMEOUT_MS` | Délais SMTP en millisecondes, à 3 000 par défaut pour chaque opération. Sur Compose, les transmettre au service `app` via une surcharge si le relais exige des délais différents. |
+
+Le dispatcher examine jusqu’à 20 messages par passage, avec un délai de 30 secondes entre les passages. Chaque envoi verrouille une seule ligne d’outbox dans une transaction dédiée. La colonne `tentatives` compte les échecs. Le message passe à `ECHEC` au cinquième échec.
+
+Le `Message-ID` reste stable pour une même ligne d’outbox. Si le résultat de la remise est incertain, `last_error` conserve `SMTP_RESULTAT_INCERTAIN`, même après une reprise réussie. Après une acceptation SMTP suivie d’une perte d’acquittement ou d’une interruption avant le commit MySQL, le rejeu peut occasionner une seconde remise physique. Le relais peut traiter les deux messages malgré un identifiant identique.
 
 ```sh
 java -jar target/stageensa.jar
@@ -41,7 +46,7 @@ Le JAR inclut les fichiers React. La sonde `GET /actuator/health` communique l�
 
 ### Reprise d’une base v7
 
-1. Arrêter les écritures. Pour un transfert logique entre instances sans reprise de réplication, sauvegarder MySQL avec `mysqldump --single-transaction --no-tablespaces --set-gtid-purged=OFF` via un fichier client privé. Copier intégralement le répertoire des documents en conservant les noms et calculer les empreintes des sauvegardes.
+1. Arrêter les écritures. Pour un transfert logique entre instances sans reprise de réplication, sauvegarder MySQL avec `mysqldump --single-transaction --no-tablespaces --set-gtid-purged=OFF` via un fichier client privé. Sur MySQL 26.10, le dump applicatif StageENSA peut utiliser `--skip-masking-policies` avec le compte dédié au schéma. Copier intégralement le répertoire des documents en conservant les noms et calculer les empreintes des sauvegardes.
 2. Restaurer la sauvegarde SQL sur la même version MySQL dans une base dédiée, par exemple `stageensa_v7_copy`. Restaurer les fichiers dans un répertoire indépendant et comparer les empreintes. Utiliser les variables du runtime pour désigner cette copie.
 3. Sur le même MySQL, initialiser une base de référence vierge par un démarrage normal du JAR. Renseigner ensuite `STAGEENSA_BASELINE_REFERENCE_URL`, `STAGEENSA_BASELINE_REFERENCE_USER` et `STAGEENSA_BASELINE_REFERENCE_PASSWORD` vers cette référence.
 4. Vérifier les définitions SQL et appliquer le baseline pendant la fenêtre sans écritures. Comparer également les référentiels et les comptes, les notes et les documents attendus avec la sauvegarde.
@@ -96,6 +101,8 @@ java scripts/demo/Launch.java target/stageensa.jar --verifier-donnees-fictives
 ```
 
 Le premier mode applique les migrations, crée le jeu fictif, génère les PDF et vérifie le résultat. Le second mode contrôle les données et les PDF existants en lecture seule. Les contenus et scénarios sont déterministes. Les sels BCrypt et les noms techniques des pièces jointes sont générés par l’application à chaque exécution. Après un échec de chargement, créer une nouvelle cible de démonstration vierge pour rejouer le seed.
+
+Le candidat 8.3 applique treize migrations. Sur un schéma vierge, lancer le seed avant le premier démarrage de l’application. Le vérificateur contrôle notamment 305 fichiers PDF et 23 PDF en base.
 
 Pour démarrer l’application, utiliser le même schéma et le même dossier documentaire avec les variables du JAR autonome. Garder `STAGEENSA_MAIL_ENABLED=false` et `STAGEENSA_BOOTSTRAP_ENABLED=false`. Dans la base locale réinitialisée, le dossier actif est `stageensa-uploads/`. Le contrôle navigateur des quatre rôles se lance avec `node scripts/demo/check-dashboards.cjs`, après installation des dépendances frontend. Renseigner `STAGEENSA_RECETTE_URL=http://127.0.0.1:8080/` et, si nécessaire, `BROWSER_EXECUTABLE` avec le chemin vers Chrome ou Edge.
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
 export const origin = process.env.STAGEENSA_QA_ORIGIN ?? 'http://127.0.0.1:38081'
-assert.match(origin, /^http:\/\/127\.0\.0\.1:(38081|38082|38084|38091)$/)
+assert.match(origin, /^http:\/\/127\.0\.0\.1:(38081|38082|38084|38086|38091|38097)$/)
 export const password = 'StageENSA-Fictif-2027!'
 const api = origin + '/api/v1'
 

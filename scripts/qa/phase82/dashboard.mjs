@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { Session, origin } from '../phase81/http-check.mjs'
 
-assert.equal(origin, 'http://127.0.0.1:38091')
+assert.ok(['http://127.0.0.1:38091', 'http://127.0.0.1:38097'].includes(origin))
 const rows = (await readFile(process.argv[2], 'utf8')).trim().split(/\r?\n/).map(row => row.split('\t'))
 assert.ok(rows.length >= 16, 'Les deux filières, deux années et quatre filtres sont attendus.')
 const sessions = { IID: new Session(), GI: new Session() }

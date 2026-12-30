@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { performance } from 'node:perf_hooks'
 import { origin, Session } from '../phase81/http-check.mjs'
 
-assert.equal(origin, 'http://127.0.0.1:38081', 'Utiliser le JAR de mesure isolé')
+assert.ok(['http://127.0.0.1:38081', 'http://127.0.0.1:38082'].includes(origin), 'Utiliser le JAR de mesure isolé')
 const profiles = [
   ['etudiant.07', ['/dashboard/student', '/offers?q=pilote&page=0', '/applications']],
   ['etudiant.27', ['/dashboard/student', '/offers?typeOffre=STAGE_ETE&page=0', '/applications']],

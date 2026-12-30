@@ -1,5 +1,84 @@
 # Recette académique finale — StageENSA
 
+## Phase 8.3 — Recette finale et stabilisation
+
+La phase part de `a27cb1c` sur `main`, dont l’arbre Git était propre. Le point de retour historique est `17b4c25`. Les opérations métier et les migrations de recette utilisent des instances MySQL de boucle locale dédiées. Le gel fonctionnel couvre les sept modules et les six extensions.
+
+### Investigation SMTP
+
+| Outbox | Clé unique | Échecs enregistrés le 29 décembre 2026 (UTC) | Remises observées | Horodatage `sent_at` (UTC) |
+|---|---|---|---:|---|
+| 477 | `ETUDIANT_VALIDE_43_2` | 14:05:11.766 et 14:05:31.529 | 2 | 14:26:05.889950 |
+| 513 | `ENTREPRISE_REFUSEE_FILIERE_65` | 14:05:11.783 et 14:06:11.233 | 2 | 14:26:18.395152 |
+
+L’inventaire de Phase 8.2 contient une ligne d’outbox par clé pour ces deux événements. Chacune a enregistré deux échecs avant l’état final. Les journaux montrent les premiers échecs pendant la panne, puis les seconds dans le même processus Java au retour du récepteur. Le premier lanceur utilisait 650 ms pour la connexion et 3 000 ms pour la lecture et l’écriture. Le lanceur de reprise utilisait 10 000 ms pour la connexion et 15 000 ms pour la lecture et l’écriture. Les journaux indiquent `MailSendException` et ne capturent ni la commande SMTP en attente ni l’instant de l’acquittement. Le rapprochement avec Mailpit établit 21 remises physiques pour 19 messages attendus. Voir les journaux historiques `mail-phase82.log`, `mail-phase82-retry.log`, `mail-outbox-final.tsv` et `mailpit-phase82-match.json` sous `private/phase82-20261229-130406/`.
+
+La transaction métier écrit la notification et l’outbox ensemble. Le dispatcher historique détenait les verrous pessimistes du lot jusqu’à la fin de sa transaction, y compris pendant les échanges SMTP. Le premier rejeu isolé 8.3 a vérifié 1 472 remises sur 34 types sans doublon avec deux contextes Spring et après redémarrage. Le deuxième rejeu a déclenché un interblocage MySQL `1213` entre deux dispatchers, conservé dans `smtp-corpus-final.log`. La correction sélectionne les identifiants, puis verrouille et relit chaque ligne dans sa propre transaction avant l’envoi. Un message déjà traité est ignoré sous verrou.
+
+Le test SMTP sur boucle locale fait recevoir le corps au serveur sans retourner son acquittement. L’ancien code a échoué sur l’égalité des deux `Message-ID`. La correction utilise un identifiant stable, journalise le numéro d’échec et conserve `SMTP_RESULTAT_INCERTAIN` en base. Les trois délais SMTP sont configurables. Les valeurs par défaut de trois secondes, la cadence de trente secondes et le plafond de cinq échecs sont conservés.
+
+Le JAR corrigé a remis **1 585 messages sur 38 types** au récepteur local. Le corpus contient les 30 types historiques et huit types supplémentaires. La comparaison a vérifié les destinataires, sujets, corps et identifiants de chaque remise. La panne avant acceptation a laissé 20 lignes en attente, chacune avec un échec enregistré. La reprise avec deux dispatchers, puis un nouveau contexte Spring et deux passages supplémentaires, a conservé exactement une remise par ligne du corpus, sans interblocage observé. Les clés étaient présentes et uniques dans les trois schémas sources des tests. Les approbations individuelles sont historisées dans l’audit. Le circuit électronique émet `CONVENTION_NOUVELLE_VERSION` lors d’une nouvelle version et `CONVENTION_SIGNEE` au terme des trois approbations. Voir `smtp-corpus-lock-final.log`, `smtp-wire-lock-final.jsonl` et le test Java `OutboxMailDispatcherJobTest`.
+
+Une remise peut être dupliquée si le relais accepte le message puis perd l’acquittement, ou si l’application s’arrête avant le commit de la ligne. Le `Message-ID` stable permet le rapprochement. La déduplication physique dépend du relais. **Le risque résiduel a été explicitement accepté pour la livraison.**
+
+### Sauvegarde et répétition de la migration
+
+La connexion authentifiée de lecture identifie MySQL Community Server 26.10.0, port `3306`, UUID `b6dcbf12-d88c-11f1-ae51-84a93eaeb252`, schéma `stageensa_dev`. L’inventaire d’origine comporte 40 étudiants, les filières GI et IID, huit migrations appliquées, 305 PDF sur disque et 23 PDF en base.
+
+La sauvegarde se trouve dans `private/phase83/backup-main-20261229-204408/`. Le dump SQL a été repris avec `--skip-masking-policies` pour le compte dédié MySQL 26.10. L’export utilise `--single-transaction --no-tablespaces --set-gtid-purged=OFF --hex-blob --skip-add-drop-table`.
+
+| Fichier | SHA-256 |
+|---|---|
+| `stageensa_dev-verified.sql` | `F8861AB1E88A25AA7FA91EF6A1F100B0AFAD2B25D42AB381733CB55D76ABBD47` |
+| `documents.sha256` | `2149DAA14748E982A46330AF2B3C1CC3CA8C4A65F60504C95903106EA7D3C9D1` |
+
+Sur `127.0.0.1:34383/stageensa_restore83`, la restauration et Flyway V8 à V12 ont réussi. Les 40 dossiers ont le statut `VALIDE`, aucune des 26 autorisations d’entreprise héritées attendues ne manque, et les 19 PDF de convention versionnés conservent leur empreinte. Les conventions et PV historiques, leurs notes et leurs empreintes, les identités, rôles et activations des comptes ont concordé avant et après. Les clés étrangères passent de 53 à 66. PDFBox a ouvert les 328 documents. Les oracles et journaux sont sous `private/phase83/`.
+
+**Autorisation de migration reçue, sous condition de recette conforme.** Avant la bascule, arrêter les écritures et confirmer que les données principales correspondent encore à l’inventaire et à la sauvegarde. En cas d’échec, conserver l’état post-migration, restaurer le SQL et les documents ensemble sur une cible dédiée, vérifier leurs empreintes et démarrer le JAR de référence avant redirection. Réconcilier les éventuelles écritures intervenues après la bascule.
+
+Le retour arrière a été répété avec la sauvegarde de la phase et le JAR de référence `17b4c25` d’empreinte `47DF0710A4A3CDD1D9F4F9F1D287EE5532EA9B939838171946F48DB5CE83D093`. Sur `stageensa_rollback83`, Actuator a répondu `UP` sur le port 38158. Le schéma restauré contient huit migrations, 40 étudiants, les deux filières et les 328 PDF. Voir `rollback-validated.log`.
+
+### Construction et installation
+
+| Contrôle | Résultat |
+|---|---|
+| Maven Wrapper 3.9.11, Oracle JDK 25.0.5 | PASS. `mvnw.cmd -o -B -ntp -Pmysql-integration clean verify` avec cache local et schéma test vierge sur `34384`. 29 tests Surefire exécutés, 17 cas réservés à MySQL, 35 tests Failsafe réussis. Journal `final-lock-maven-r2.log`. |
+| Frontend | PASS. TypeScript et Vite lors du build Maven final. Quatre tests Vitest et ESLint réussis sur les mêmes sources frontend. |
+| Installation native | PASS. Seed du JAR final sur `stageensa_demo_final`, treize migrations, 40 étudiants, 15 entreprises, 40 offres, 100 candidatures, 66 clés étrangères et 328 PDF lisibles. |
+| Docker Compose | PASS. Installation vierge du seed avant le démarrage de l’application, puis reconstruction et démarrage de l’image corrigée sur ces volumes. MySQL, Mailpit et Actuator sains. Les 347 entrées applicatives et de dépendances concordent octet pour octet. |
+
+SHA-256 du JAR natif `AC1AF5E1F35F510A10E9EB777C0698D5A0FA75CFF5FC72470BCF112CC16C2901`. SHA-256 du JAR embarqué dans l’image `7958DBB1F92E81F312635A063D25F33CEF4DC5CE3145D8B80F2621F511872BCC`. Voir `jar-final-parity.log`. Le fichier `target/stageensa.jar.sha256` permet de vérifier le livrable natif.
+
+### Parcours et oracles
+
+Playwright a vérifié les quatre rôles sur trois formats, le stage d’été IID avec dépôt manuel, le PFE GI avec trois approbations et PDF final, les rapports, l’évaluation et le PV à 14/20. Le contrôle MySQL du PFE retrouve les trois approbations de la convention 23, un PDF final de 52 674 octets et le PV correspondant. L’incident d’accès au chemin réel des PDF sous le bac à sable Windows a été reproduit puis levé sur le serveur de recette. Les résultats restent dans `browser-workflow-final.log`. L’inscription d’entreprise dans les deux filières et les décisions opposées ont réussi dans Playwright. L’offre commune a été publiée en IID et refusée en GI, avec catalogue, filtres combinés et pagination contrôlés sur le JAR final. Une année fictive a été clôturée dans l’interface avec vérification MySQL.
+
+Le JAR final a réussi 160 contrôles HTTP d’accès et la comparaison de 17 indicateurs et six graphiques sur 24 combinaisons dont huit cohortes vides. Le contrôle HTTP a téléchargé à l’identique 20 971 520 octets et refusé 20 971 521 octets. La convocation a été contrôlée avec le créneau, la salle et les destinataires du jury. Les six extensions et les 84 exigences originales figurent dans deux tableaux de la [matrice](../design/REQUIREMENTS_TRACEABILITY.md).
+
+Les 18 exports du JAR final correspondent ligne par ligne à l’oracle MySQL. La fixture crée une valeur ressemblant à une formule, avec accent, point-virgule et guillemets, puis restaure l’identité fictive après le contrôle. L’oracle appelle le client MySQL avec SQL explicite en argument. Les résultats intermédiaires incomplets du transport par entrée standard restent dans les journaux. Les accès des trois autres rôles et des sessions anonymes ont été refusés. Voir `exports-csv-final-verified.log` et `browser-smoke-final-r2.log`.
+
+### Performance du JAR final
+
+Les neuf essais ont utilisé `profile-load.mjs` sur le JAR natif corrigé, le schéma isolé `stageensa_restore83` et 14 routes. Chaque répétition comprend 12 secondes d’échauffement et 60 secondes de mesure. La JVM de recette est limitée à quatre processeurs actifs. Les constructions Docker, le seed et les essais SMTP étaient terminés avant la mesure. Les valeurs du tableau sont les pires des trois répétitions par palier.
+
+| Sessions | P95 lecture (ms) | P99 lecture (ms) | P95 connexion (ms) | Erreurs de lecture et de connexion | Conformité |
+|---:|---:|---:|---:|---:|---:|
+| 10 | 32,80 | 50,65 | 187,55 | 0 % | 3/3 |
+| 50 | 67,38 | 129,96 | 180,32 | 0 % | 3/3 |
+| 100 | 219,25 | 298,85 | 901,94 | 0 % | 3/3 |
+
+Seuils maintenus à 1 000 ms, 2 500 ms, 18 000 ms et 1 %. Mesures brutes et relevés de ressources dans `private/phase83/perf-final/`. Les compteurs de processus MySQL n’ont pas été exploitables sur cet hôte. Les latences et taux d’erreur proviennent du pilote HTTP. Les essais non conformes à 100 sessions de la [Phase 8.2](PHASE_08_02_REPORT.md#performance) restent au dossier.
+
+### Déploiement principal et verdict
+
+Le 30 décembre 2026, les contrôles avant bascule ont retrouvé le port 8080 libre et les inventaires de la sauvegarde. Le JAR final a appliqué V8 à V12 sur `stageensa_dev`, portant l’historique à treize migrations. Les 40 étudiants sont restés validés et les 26 autorisations héritées ont été retrouvées. La sonde Actuator a répondu `UP`. Cinq comptes fictifs couvrant les quatre rôles et les deux filières ont accédé à leurs tableaux de bord.
+
+Le premier processus Spring Boot a été arrêté proprement via l’administration JMX locale, activée pour cette vérification. Le redémarrage du JAR a confirmé Actuator `UP`, les cinq connexions et la persistance des 328 PDF historiques. Les 305 empreintes des fichiers et les 23 empreintes des PDF MySQL concordent avec la sauvegarde. La base et les sauvegardes ont été conservées. Les preuves locales figurent dans `main-migration.log`, `main-flyway-final.tsv`, `main-restart.log` et `main-restart-smoke.log` sous `private/phase83/`.
+
+**GO pour la livraison locale.** Les [84 exigences originales et six extensions](../design/REQUIREMENTS_TRACEABILITY.md) sont PASS. Les neuf essais de charge sont conformes, l’installation est reproductible et aucun défaut P0 ou P1 n’est ouvert. Le risque SMTP résiduel a été accepté. L’application principale est disponible sur [127.0.0.1:8080](http://127.0.0.1:8080/). La préparation de la release GitHub reste soumise à la validation humaine.
+
+### Recette historique du candidat autonome
+
 Cette recette documente la référence autonome `7088f3d`. Les résultats obtenus après la refonte UI et le nettoyage figurent dans le [rapport de nettoyage](../../CLEANUP_REPORT.md).
 
 ## Périmètre et décision

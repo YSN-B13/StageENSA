@@ -13,7 +13,7 @@ import org.springframework.boot.SpringApplication;
 public final class WorkflowClock {
     public static void main(String[] args) throws IOException {
         String db = System.getenv("STAGEENSA_DB_URL");
-        if (db == null || !db.matches("jdbc:mysql://127\\.0\\.0\\.1:34382/stageensa_workflow811(?:\\?.*)?")) {
+        if (db == null || !db.matches("jdbc:mysql://127\\.0\\.0\\.1:(?:34382/stageensa_workflow811|34383/stageensa_workflow83)(?:\\?.*)?")) {
             throw new IllegalArgumentException("Le parcours temporel exige la base de recette dédiée.");
         }
         Path time = Path.of(System.getenv("STAGEENSA_QA_CLOCK"));

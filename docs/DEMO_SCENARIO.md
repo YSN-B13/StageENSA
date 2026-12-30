@@ -4,6 +4,12 @@ Prévoir 10 à 15 minutes. Avec la configuration Compose par défaut, ouvrir [St
 
 Avant la présentation, vérifier la sonde de santé, les quatre connexions et l’accès au répertoire des PDF. Si la présentation inclut les notifications par e-mail, démarrer le profil Compose `demo` avec les envois activés vers Mailpit.
 
+## Recette interactive 8.3
+
+Sur une copie neuve du jeu fictif, choisir une convention encore avant sa date de début, avec la filière et les comptes décrits dans [les comptes de démonstration](../DEMO_ACCOUNTS.md). Le coordinateur affecte l’encadrant. L’étudiant, l’entreprise et le coordinateur consultent le PDF de la version courante, cochent leur consentement et signent chacun depuis leur session. Après la troisième approbation, télécharger le PDF approuvé et ouvrir **Versions et preuves d’approbation** pour consulter les trois preuves et l’empreinte de la version. Utiliser une autre convention pour montrer le dépôt manuel d’un PDF signé et son enregistrement par le coordinateur.
+
+Pour montrer le recrutement par filière, soumettre une offre IID et GI avec une entreprise autorisée dans les deux filières. Approuver l’offre en IID et la refuser avec un motif en GI. Vérifier sa présence dans le catalogue IID et son absence du catalogue GI. Après avoir planifié puis reporté un entretien, attendre le nouveau créneau et enregistrer sa réalisation avant d’accepter la candidature.
+
 | Durée | Rôle | Parcours |
 |---|---|---|
 | 2 min | Étudiant | Ouvrir le catalogue et ses filtres. Consulter les candidatures et les échéances. |

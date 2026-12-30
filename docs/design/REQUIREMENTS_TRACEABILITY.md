@@ -1,5 +1,111 @@
 # Traçabilité des exigences — StageENSA
 
+## Phase 8.3 — Matrice des 84 exigences originales
+
+Les codes C1–C4, R1–R6 et V1–V6 renvoient aux cas Java nommés dans le [registre de recette 8.1](../reports/PHASE_08_01_HARD_TESTING_REPORT.md). Le [rapport final](../reports/FINAL_ACCEPTANCE_REPORT.md) identifie les journaux du candidat 8.3. Les preuves des phases précédentes restent historiques. Qualification 8.3 : **84/84 PASS** sur le JAR final et les vérifications de recette associées.
+
+| Exigence | Statut 8.3 | Critère de recette | Contrôle |
+|---|---|---|---|
+| F1.1 | PASS | Inscription, unicité, niveau et année | C1 |
+| F1.2 | PASS | Inscription entreprise en attente, connexion et décision visible | C2 |
+| F1.3 | PASS | Création par coordinateur, profil enseignant et rôles | C3 |
+| F1.4 | PASS | Sessions, quatre rôles et affichage des écrans | C4, Playwright quatre rôles |
+| F1.5 | PASS | Profil et CV PDF, refus de fichiers invalides | C3, C4, R2, parcours UI CV |
+| F1.6 | PASS | Validation ou refus et journalisation, avec une seule décision sous concurrence après correction | C2, EXT-03 |
+| F1.7 | PASS | Désactivation, réactivation et invalidation de sessions | C4 |
+| RG1 | PASS | Normalisation, unicité de l’e-mail et BCrypt | C1 |
+| RG2 | PASS | Rôle serveur unique et restriction de la création d’enseignant | C1, C3 |
+| RG3 | PASS | Entreprise non validée connectable, création d’offre refusée | C2, R1 |
+| RG4 | PASS | Numéro unique et rattachement validé à une année et une filière | C1 |
+| RG5 | PASS | Session révoquée et révision persistante après réactivation | C4 |
+| RG6 | PASS | Isolation par rôle, propriétaire, filière et année, avec 160 réponses API vérifiées. | C4, R1, R2, V1, matrice HTTP 160 |
+| F2.1 | PASS | Saisie d’une offre et contrôle du calendrier et du propriétaire | R1, R3 |
+| F2.2 | PASS | Brouillon, décision et protection des champs publiés | R1 |
+| F2.3 | PASS | Décision et périmètre de validation | R1 |
+| F2.4 | PASS | Catalogue, recherche et filtres combinés dans le navigateur, pagination par HTTP | R1, Playwright publication et filtres, campagne de charge |
+| RG7 | PASS | Propriétaire et ciblage de filière | R1 |
+| RG8 | PASS | Durées nominales, bornes configurables et concurrence | R3 |
+| RG9 | PASS | Cycle de publication et édition des champs protégés | R1 |
+| RG10 | PASS | Date limite stricte et calcul calendaire | R3 |
+| RG11 | PASS | Visibilité et expiration | R1, R4 |
+| RG12 | PASS | Modification limitée après publication | R1 |
+| RG13 | PASS | Clôture selon capacité et échéance, conservation des archives | R4 |
+| RG14 | PASS | Suppression opposée à un dépôt concurrent, sans candidature orpheline | R5 |
+| F3.1 | PASS | Dépôt, pièces et conflits d’éligibilité ou de capacité active | R2, R5 |
+| F3.2 | PASS | Lecture, statut et périmètre de la candidature | R2 |
+| F3.3 | PASS | Examen, entretien, décision et refus motivé | R2 |
+| F3.4 | PASS | Planification future et notification interne | R2, EXT-04, SMTP |
+| F3.5 | PASS | Retrait autorisé et transition interdite | R2 |
+| F3.6 | PASS | Confirmation concurrente, annulation, expiration et rollback | R5, R6 |
+| RG15 | PASS | Unicité du couple étudiant/offre avec concurrence | R5 |
+| RG16 | PASS | Candidature limitée à la filière et au niveau PFE | R2, V1 |
+| RG17 | PASS | Plafond de candidatures actives, y compris en concurrence | R5 |
+| RG18 | PASS | Cycle, retrait et transitions refusées | R2 |
+| RG19 | PASS | Refus motivé et visible par le candidat | R2 |
+| RG20 | PASS | Dernière place, un seul succès sous concurrence | R5 |
+| RG21 | PASS | Validation du rendez-vous futur et événement notifié | R2 |
+| RG22 | PASS | Échéance exclusive, annulation et concurrence expiration/confirmation | R5, R6 |
+| RG23 | PASS | Confirmation unique par étudiant/type/année en concurrence | R5 |
+| F4.1 | PASS | Création atomique de la convention | R5, R6 |
+| F4.2 | PASS | Dossier, tuteur, missions et gratification | V1, V2 |
+| F4.3 | PASS | Validation, refus et rollback de décision | V2, V3 |
+| F4.4 | PASS | PDF de convention et numéro unique | V2, V3, P |
+| F4.5 | PASS | Dépôt signé, affectation préalable et signature par coordinateur | V2, V3, Playwright dépôt manuel |
+| RG24 | PASS | Relation 1:1 et rollback en cas d’erreur à l’insertion | R5, R6 |
+| RG25 | PASS | Complétude du dossier et montant positif | V2 |
+| RG26 | PASS | Transitions, refus et concurrence annulation/signature | V2, V3 |
+| RG27 | PASS | Validation et signature avant début | V2 |
+| RG28 | PASS | Alerte, délai et déduplication | V4 |
+| RG29 | PASS | Avenant et intégrité des pièces originales | V3 |
+| RG30 | PASS | Numérotation annuelle et concurrence de validation | V3, P |
+| F5.1 | PASS | Affectation, charge et compétition à proximité du plafond | V2, V4 |
+| F5.2 | PASS | Dépôt, échéance, rappel et fenêtre | V2, V4 |
+| F5.3 | PASS | Commentaires encadrant/tuteur et accès tiers refusé | V2 |
+| F5.4 | PASS | Grille, calcul, unicité et évaluation après la fin | V2 |
+| RG31 | PASS | Tuteur et enseignant affectés préalablement à la signature | V2 |
+| RG32 | PASS | Charge de huit étudiants et conflit concurrent | V4 |
+| RG33 | PASS | Fenêtre de suivi et rappel dédupliqué | V4 |
+| RG34 | PASS | Période de dépôt valide et dépôt tardif refusé | V2 |
+| RG35 | PASS | Acteur autorisé et persistance des commentaires | V2 |
+| RG36 | PASS | Évaluation unique après fin et notes bornées | V2 |
+| F6.1 | PASS | Rapport préalable, seuil exact, dépassement d’un octet refusé et téléchargement conforme | V1, limite HTTP PDF |
+| F6.2 | PASS | Trois jurés distincts incluant l’encadrant | V1 |
+| F6.3 | PASS | Planning et conflits concurrents de salle et de jury | V1, V5 |
+| F6.4 | PASS | Convocation avec date, salle et lien du dossier, pour l’étudiant et les trois membres du jury. | V1, convocation HTTP, SMTP |
+| F6.5 | PASS | Saisie, calcul et correction versionnée | V1 |
+| RG37 | PASS | Résultat PFE et résultat hors PFE | V1, V2 |
+| RG38 | PASS | Rapport préalable, seuil HTTP exact et soutenance après la fin du stage | V1, limite HTTP PDF |
+| RG39 | PASS | Jury distinct et encadrant requis | V1 |
+| RG40 | PASS | Conflit de salle ou de jury et bornes de créneau | V1, V5 |
+| RG41 | PASS | Pondérations exactes et bornage des notes | V1, V6 |
+| RG42 | PASS | Admission, seuils, mentions et effet prospectif | V6 |
+| RG43 | PASS | Verrou après PV, correction et versions préservées | V1 |
+| F7.1 | PASS | Notifications internes rapprochées de l’outbox et des remises SMTP du récepteur de recette. | C2, V1, V4, SMTP |
+| F7.2 | PASS | Tableau étudiant et données de convention | Playwright tableaux et parcours IID/GI |
+| F7.3 | PASS | Indicateurs obligatoires comparés au SQL pour deux filières et deux années | Oracle SQL complet, Playwright tableaux |
+| F7.4 | PASS | Dix-huit exports comparés cellule par cellule, neutralisation des formules et refus des accès interdits. | CSV 18, V6 |
+| F7.5 | PASS | Décisions, motifs et rollback du journal | C2, V3 |
+| RG44 | PASS | Trente types historiques et huit types supplémentaires, sans doublon dans les scénarios garantis. | Corpus SMTP et test de délai ambigu |
+| RG45 | PASS | Historisation de décisions et restauration après rollback | C2, V3 |
+| RG46 | PASS | Paramètres persistés, bornés et effets prospectifs vérifiés | R3, V6 |
+| RG47 | PASS | Étudiants distincts et conventions signées, comparaison entre SQL, API et navigateur | Oracle SQL complet, Playwright tableaux |
+| RG48 | PASS | Lecture archivée et exclusions lors de courses d’archivage | R6, V4, Playwright archive et matrice HTTP 160 |
+
+## Phase 8.3 — Matrice des six extensions
+
+**6/6 PASS.**
+
+| Extension | Statut 8.3 | Vérifications de recette |
+|---|---|---|
+| EXT-01 | PASS | CLI filière QA83, nomination, remplacement, protection du dernier titulaire, désactivation et refus des sessions révoquées. |
+| EXT-02 | PASS | Inscription, refus, resoumission, validation concurrente, isolation filière, accès aux candidatures et remises SMTP. |
+| EXT-03 | PASS | Décisions IID et GI, demande QA83, publication partielle, conflit sur la dernière place commune et remises SMTP. |
+| EXT-04 | PASS | Entretien planifié, annulé, reporté, réalisé, absent, conflit de révision et acceptation prématurée interdite. |
+| EXT-05 | PASS | Validation et trois signatures dans Playwright, preuves et PDF final, accès interdit, version, doubles signatures, course et dépôt manuel. |
+| EXT-06 | PASS | Oracle SQL indépendant, 17 indicateurs et six graphiques sur 24 combinaisons dont huit cohortes vides. |
+
+## Historique des qualifications antérieures
+
 Le [rapport de recette finale](../reports/FINAL_ACCEPTANCE_REPORT.md) consigne les preuves des **84 exigences fonctionnelles et règles de gestion PASS** sur le candidat autonome. Le [rapport de migration](../reports/ARCHITECTURE_MIGRATION_REPORT.md) conserve le point de départ de 78 PASS et 6 PARTIAL.
 
 > **Sources** — `Projet_JEE_StageENSA.pdf` (pp. 4–8), `PRD.md` (§3–4) et décisions approuvées.

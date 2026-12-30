@@ -6,14 +6,14 @@ param(
     [Parameter(Mandatory)][string]$ClientOptions,
     [Parameter(Mandatory)][pscredential[]]$Coordinators,
     [Parameter(Mandatory)][pscredential[]]$OtherRoles,
-    [ValidateSet('stageensa_rc_multifiliere','stageensa_qa811','stageensa_perf82')][string]$Schema = 'stageensa_rc_multifiliere'
+    [ValidateSet('stageensa_rc_multifiliere','stageensa_qa811','stageensa_perf82','stageensa_restore83')][string]$Schema = 'stageensa_rc_multifiliere'
 )
 
 $ErrorActionPreference = 'Stop'
 $client = (Resolve-Path -LiteralPath $Mysql).Path
 $options = (Resolve-Path -LiteralPath $ClientOptions).Path
 function Invoke-Reference([string]$Sql) {
-    $Sql | & $client "--defaults-file=$options" "--database=$Schema" --default-character-set=utf8mb4 -BNr
+    & $client "--defaults-file=$options" "--database=$Schema" --default-character-set=utf8mb4 -BNr "--execute=$Sql"
     if ($LASTEXITCODE) { throw 'Échec de la référence SQL.' }
 }
 

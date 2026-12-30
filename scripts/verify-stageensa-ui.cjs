@@ -67,10 +67,21 @@ async function studentChecks(page) {
   const catalogue = await (await firstPage).json()
   const offer = catalogue.content.find(item => item.competences.length > 0)
   assert.ok(offer, 'La première page doit contenir une offre avec des compétences')
-  await page.getByRole('button', { name: 'Suivant', exact: true }).click()
-  await page.getByText(/^Page 2 sur /).waitFor()
-  await page.getByRole('button', { name: 'Précédent', exact: true }).click()
-  await page.getByText(/^Page 1 sur /).waitFor()
+  if (catalogue.page.totalPages > 1) {
+    await page.getByRole('button', { name: 'Suivant', exact: true }).click()
+    await page.getByText(/^Page 2 sur /).waitFor()
+    await page.getByRole('button', { name: 'Précédent', exact: true }).click()
+    await page.getByText(/^Page 1 sur /).waitFor()
+  } else {
+    for (const name of ['Suivant', 'Précédent']) {
+      assert.equal(await page.getByRole('button', { name, exact: true }).count(), 0)
+    }
+    const pages = await Promise.all([0, 1].map(index => page.request.get(`${base}api/v1/offers?page=${index}&size=1`)))
+    assert.ok(pages.every(response => response.ok()))
+    const [first, second] = await Promise.all(pages.map(response => response.json()))
+    assert.ok(first.content.length === 1 && second.content.length === 1)
+    assert.notEqual(first.content[0].id, second.content[0].id)
+  }
   const search = page.getByLabel('Rechercher par mot-clé ou entreprise')
   await search.fill(offer.titre)
   await page.getByLabel('Ville').fill(offer.ville)

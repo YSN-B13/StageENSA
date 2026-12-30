@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { origin, password } from '../phase81/http-check.mjs'
 
-assert.equal(origin, 'http://127.0.0.1:38091')
+assert.ok(['http://127.0.0.1:38091', 'http://127.0.0.1:38097'].includes(origin))
 const require = createRequire(new URL('../../../frontend/package.json', import.meta.url))
 const { chromium } = require('playwright')
 const output = process.env.STAGEENSA_QA_BROWSER_OUTPUT ?? 'output/playwright/phase82'

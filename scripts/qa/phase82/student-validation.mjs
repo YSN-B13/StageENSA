@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { Session, origin, password } from '../phase81/http-check.mjs'
 
-assert.equal(origin, 'http://127.0.0.1:38091')
+assert.ok(['http://127.0.0.1:38084', 'http://127.0.0.1:38091', 'http://127.0.0.1:38097'].includes(origin))
 const tag = process.env.STAGEENSA_QA_RUN ?? 'phase82'
 assert.match(tag, /^[a-z0-9]{1,12}$/)
 const call = async (session, code, route, method = 'GET', payload) => {
